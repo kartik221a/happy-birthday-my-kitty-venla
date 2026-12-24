@@ -1,174 +1,85 @@
 "use client";
 
 import { create } from "zustand";
-import { chapters } from "@/content/content";
 
-export type Phase = "intro" | "room" | "memories" | "aurora";
-export type MemoryRoomId = "corridor" | "gallery" | "library" | "keepsake";
+/** The five acts of the night, in order. */
+export type Stage = "intro" | "room" | "wish" | "cake" | "proposal" | "finale";
 
-export interface InspectData {
-  title: string;
-  caption?: string;
-  body?: string;
-  image?: string;
-  fallbackArt?: string;
-  meta?: string;
-}
+export const stageOrder: Stage[] = [
+  "intro",
+  "room",
+  "wish",
+  "cake",
+  "proposal",
+  "finale",
+];
 
-/**
- * Non-reactive mutable state shared between the DOM world and the WebGL
- * world without triggering React re-renders.
- */
-export const motionState = {
-  /** current x of the walking character in world units */
-  charX: 0,
-  /** requested walk target (null = idle) */
-  walkTargetX: null as number | null,
-  /** last camera shake energy, consumed by the camera rig */
-  shake: 0,
-};
+export type ProposalAnswer = "yes" | "thinking" | "no" | null;
 
 interface ExperienceState {
-  phase: Phase;
+  /** current act */
+  stage: Stage;
+  /** true while the veil is mid-transition */
   transitioning: boolean;
-  chapter: string | null;
-  softFading: boolean;
-  worldReady: boolean;
-  audioUnlocked: boolean;
+  /** wish act — indices of candles that are out */
+  outFlames: number[];
+  candleTotal: number;
+  /** cake act */
+  cakeCut: boolean;
+  /** proposal act */
+  proposalAnswered: ProposalAnswer;
+  /** ui */
   muted: boolean;
   volume: number;
-  mobile: boolean;
+  /** loading */
+  assetsReady: boolean;
 
-  candlesLit: boolean;
-  candlesBlown: boolean;
-  cakeCut: boolean;
-  doorRevealed: boolean;
-
-  activeMemoryRoom: MemoryRoomId;
-  roomsVisited: MemoryRoomId[];
-
-  inspect: InspectData | null;
-  hoveredLabel: string | null;
-  prompt: string | null;
-  toast: { id: number; text: string } | null;
-  flashAt: number | null;
-  showFinal: boolean;
-
-  setWorldReady: (v: boolean) => void;
-  setMobile: (v: boolean) => void;
+  setStage: (stage: Stage) => void;
+  setTransitioning: (v: boolean) => void;
+  extinguishFlame: (i: number) => void;
+  blowAll: () => void;
+  resetCandles: () => void;
+  cutCake: () => void;
+  answerProposal: (a: ProposalAnswer) => void;
   setMuted: (v: boolean) => void;
   setVolume: (v: number) => void;
-  unlockAudio: () => void;
-
-  transitionTo: (phase: Phase, chapter?: string | null) => void;
-  softTransition: (apply: () => void) => void;
-
-  setPrompt: (p: string | null) => void;
-  setHoveredLabel: (l: string | null) => void;
-  showToast: (t: string) => void;
-  clearToast: (id: number) => void;
-  setInspect: (d: InspectData | null) => void;
-  setFlash: () => void;
-
-  blowCandles: () => void;
-  cutCake: () => void;
-  revealDoor: () => void;
-
-  enterMemoryRoom: (id: MemoryRoomId) => void;
-  returnToCorridor: () => void;
-
-  beginFinal: () => void;
+  setAssetsReady: (v: boolean) => void;
 }
 
-let toastId = 0;
-
-export const useStore = create<ExperienceState>()((set, get) => ({
-  phase: "intro",
+export const useExperience = create<ExperienceState>((set) => ({
+  stage: "intro",
   transitioning: false,
-  chapter: null,
-  softFading: false,
-  worldReady: false,
-  audioUnlocked: false,
-  muted: false,
-  volume: 0.8,
-  mobile: false,
-
-  candlesLit: true,
-  candlesBlown: false,
+  outFlames: [],
+  candleTotal: 5,
   cakeCut: false,
-  doorRevealed: false,
+  proposalAnswered: null,
+  muted: false,
+  volume: 0.75,
+  assetsReady: false,
 
-  activeMemoryRoom: "corridor",
-  roomsVisited: [],
-
-  inspect: null,
-  hoveredLabel: null,
-  prompt: null,
-  toast: null,
-  flashAt: null,
-  showFinal: false,
-
-  setWorldReady: (v) => set({ worldReady: v }),
-  setMobile: (v) => set({ mobile: v }),
-  setMuted: (v) => set({ muted: v }),
-  setVolume: (v) => set({ volume: v }),
-  unlockAudio: () => set({ audioUnlocked: true }),
-
-  transitionTo: (phase, chapter = null) => {
-    const s = get();
-    if (s.transitioning || s.phase === phase) return;
-    set({
-      transitioning: true,
-      chapter,
-      hoveredLabel: null,
-      inspect: null,
-      prompt: null,
-    });
-    window.setTimeout(() => {
-      motionState.walkTargetX = null;
-      set({ phase, showFinal: false });
-    }, 820);
-    window.setTimeout(() => {
-      set({ transitioning: false, chapter: null });
-    }, 2750);
-  },
-
-  softTransition: (apply) => {
-    const s = get();
-    if (s.softFading || s.transitioning) return;
-    set({ softFading: true, hoveredLabel: null });
-    window.setTimeout(apply, 430);
-    window.setTimeout(() => set({ softFading: false }), 900);
-  },
-
-  setPrompt: (p) => set({ prompt: p }),
-  setHoveredLabel: (l) => set({ hoveredLabel: l }),
-
-  showToast: (t) => set({ toast: { id: ++toastId, text: t } }),
-  clearToast: (id) => {
-    if (get().toast?.id === id) set({ toast: null });
-  },
-
-  setInspect: (d) => set({ inspect: d, hoveredLabel: null }),
-  setFlash: () => set({ flashAt: Date.now() }),
-
-  blowCandles: () => set({ candlesLit: false, candlesBlown: true }),
+  setStage: (stage) => set({ stage }),
+  setTransitioning: (transitioning) => set({ transitioning }),
+  extinguishFlame: (i) =>
+    set((s) =>
+      s.outFlames.includes(i)
+        ? s
+        : { outFlames: [...s.outFlames, i] },
+    ),
+  blowAll: () =>
+    set((s) => ({
+      outFlames: Array.from({ length: s.candleTotal }, (_, i) => i),
+    })),
+  resetCandles: () => set({ outFlames: [], cakeCut: false, proposalAnswered: null }),
   cutCake: () => set({ cakeCut: true }),
-  revealDoor: () => set({ doorRevealed: true }),
-
-  enterMemoryRoom: (id) => {
-    const s = get();
-    if (s.activeMemoryRoom === id) return;
-    if (id !== "corridor" && !s.roomsVisited.includes(id)) {
-      set({ roomsVisited: [...s.roomsVisited, id] });
-    }
-    set({ activeMemoryRoom: id });
-  },
-
-  returnToCorridor: () => set({ activeMemoryRoom: "corridor" }),
-
-  beginFinal: () => set({ showFinal: true }),
+  answerProposal: (proposalAnswered) => set({ proposalAnswered }),
+  setMuted: (muted) => set({ muted }),
+  setVolume: (volume) => set({ volume }),
+  setAssetsReady: (assetsReady) => set({ assetsReady }),
 }));
 
-/** Convenience helper for chapter labels. */
-export const chapterLabel = (key: keyof typeof chapters) => chapters[key];
+/** All candles out? */
+export const useAllCandlesOut = () => {
+  const out = useExperience((s) => s.outFlames);
+  const total = useExperience((s) => s.candleTotal);
+  return total > 0 && out.length >= total;
+};

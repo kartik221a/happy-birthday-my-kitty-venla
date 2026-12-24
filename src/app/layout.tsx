@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Cinzel, Cormorant_Garamond } from "next/font/google";
+import { Cinzel, Cormorant_Garamond, Great_Vibes } from "next/font/google";
 import "./globals.css";
 
 const cinzel = Cinzel({
@@ -14,6 +14,13 @@ const cormorant = Cormorant_Garamond({
   weight: ["300", "400", "500", "600"],
   style: ["normal", "italic"],
   variable: "--font-cormorant",
+  display: "swap",
+});
+
+const vibes = Great_Vibes({
+  subsets: ["latin"],
+  weight: "400",
+  variable: "--font-vibes",
   display: "swap",
 });
 
@@ -40,7 +47,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${cinzel.variable} ${cormorant.variable} h-full antialiased`}
+      className={`${cinzel.variable} ${cormorant.variable} ${vibes.variable} h-full antialiased`}
     >
       <body className="min-h-full">{children}</body>
     </html>

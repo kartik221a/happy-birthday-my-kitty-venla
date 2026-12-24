@@ -1,53 +1,40 @@
 "use client";
 
 import { Volume2, VolumeX } from "lucide-react";
-import { AnimatePresence, motion } from "framer-motion";
-import { useStore } from "@/lib/store";
-import { audio } from "@/lib/audio";
+import { useExperience } from "@/lib/store";
 
-/** Minimal audio ritual — mute and volume, appearing once sound exists. */
 export default function AudioControls() {
-  const unlocked = useStore((s) => s.audioUnlocked);
-  const muted = useStore((s) => s.muted);
-  const volume = useStore((s) => s.volume);
+  const muted = useExperience((s) => s.muted);
+  const volume = useExperience((s) => s.volume);
+  const setMuted = useExperience((s) => s.setMuted);
+  const setVolume = useExperience((s) => s.setVolume);
 
   return (
-    <div className="absolute bottom-5 right-5 z-20">
-      <AnimatePresence>
-        {unlocked && (
-          <motion.div
-            initial={{ opacity: 0, x: 16 }}
-            animate={{ opacity: 1, x: 0, transition: { delay: 1.2, duration: 1 } }}
-            className="pointer-events-auto flex items-center gap-3 px-4 py-2.5 rounded-full bg-black/35 border border-ivory/10 backdrop-blur-[2px]"
-          >
-            <button
-              aria-label={muted ? "unmute" : "mute"}
-              onClick={() => {
-                const m = !muted;
-                useStore.getState().setMuted(m);
-                audio.setMuted(m);
-              }}
-              className="text-ivorydim hover:text-goldbright transition-colors"
-            >
-              {muted ? <VolumeX size={17} /> : <Volume2 size={17} />}
-            </button>
-            <input
-              type="range"
-              min={0}
-              max={1}
-              step={0.01}
-              value={volume}
-              aria-label="volume"
-              className="ritual-range"
-              onChange={(e) => {
-                const v = Number(e.target.value);
-                useStore.getState().setVolume(v);
-                audio.setVolume(v);
-              }}
-            />
-          </motion.div>
-        )}
-      </AnimatePresence>
+    <div className="fixed bottom-[4.6vh] right-4 z-50 flex items-center sm:right-6">
+      <div className="audio-pill">
+        <button
+          type="button"
+          aria-label={muted ? "Unmute music" : "Mute music"}
+          onClick={() => setMuted(!muted)}
+          className="text-[#c9a45c] transition-colors hover:text-[#e2c184]"
+        >
+          {muted ? <VolumeX size={17} /> : <Volume2 size={17} />}
+        </button>
+        <input
+          type="range"
+          min={0}
+          max={1}
+          step={0.01}
+          value={volume}
+          aria-label="Music volume"
+          className="volume-slider"
+          onChange={(e) => {
+            const v = Number(e.target.value);
+            setVolume(v);
+            if (v > 0 && muted) setMuted(false);
+          }}
+        />
+      </div>
     </div>
   );
 }
