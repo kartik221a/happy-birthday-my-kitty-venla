@@ -1,16 +1,14 @@
 # Photographs go here
 
-Reference these in `src/content/content.ts` → `memoryRooms` → `items[].src`.
+The site currently uses the Stitch illustrations in `/public/art/`. To replace
+any of them with real photos:
 
-Suggested names (already pre-wired in the content file):
+1. Drop the photo into this folder (`/public/photos/`).
+2. Point the matching slot in `src/content/content.ts` to it:
+   - `chaos.panels[n].src` — the two Sweet Chaos panels
+   - `hallFrames[n].src` — the framed moments in the 3D hallway walk
 
-- `gallery-01.jpg` — Where It Started
-- `gallery-02.jpg` — Night Walks
-- `gallery-03.jpg` — Small Things
-- `gallery-04.jpg` — Somewhere, Together
-- `gallery-05.jpg` — The Slow Song
+Until a file is referenced, the built-in illustration is shown — nothing breaks.
 
-Until a file exists, an illustrated placeholder is shown — nothing breaks.
-
-Tips: landscape orientation works best (4:3 or 3:2), export at ~1600 px
-wide, and keep private photos out of a public repository.
+Tips: landscape orientation works best (4:3 or 3:2), export at ~1600 px wide,
+and keep private photos out of a public repository.

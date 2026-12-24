@@ -1,124 +1,247 @@
-"use client";
-
-import { Howl, Howler } from "howler";
-import { sfx, tracks, type SfxId, type TrackId } from "@/content/content";
-import { useExperience } from "@/lib/store";
-
 /**
- * Audio director for the night.
- * - One music voice at a time, smooth crossfades between acts.
- * - Upcoming tracks are preloaded so nothing falls silent mid-scene.
- * - Missing/corrupt files fail quietly — the night continues.
- * - SFX fire once, at a polite volume.
+ * A Night Made For You — ambient score.
+ *
+ * Each chapter maps to one MP3 slot in /public/audio/. If the file
+ * exists it is played (looped); if it is missing, a quiet generative
+ * Web Audio score stands in, so the night is never silent.
  */
-class AudioDirector {
-  private current: { howl: Howl; id: TrackId } | null = null;
-  private preloaded = new Map<TrackId, Howl>();
-  private sfxCache = new Map<SfxId, Howl>();
-  private unlocked = false;
 
-  /** Must be called from inside the first user gesture (the Enter button). */
-  unlock() {
-    if (this.unlocked) return;
-    this.unlocked = true;
-    Howler.volume(0.75);
+import { tracks, type TrackId } from "@/content/content";
+
+type Slot = TrackId;
+
+interface Tuning {
+  root: number;
+  fifth: number;
+}
+
+const TUNING: Record<Slot, Tuning> = {
+  intro: { root: 98.0, fifth: 147.0 }, // G2 · D3  — slow arrival
+  candles: { root: 110.0, fifth: 164.81 }, // A2 · E3  — warm hush
+  chaos: { root: 123.47, fifth: 185.0 }, // B2 · F#3 — playful lift
+  hall: { root: 87.31, fifth: 130.81 }, // F2 · C3  — long corridor
+  question: { root: 82.41, fifth: 123.47 }, // E2 · B2  — held breath
+  finale: { root: 110.0, fifth: 164.81 }, // A2 · E3  — gentle glow
+};
+
+const BELLS = [220.0, 246.94, 293.66, 329.63, 392.0, 440.0];
+
+const GENERATIVE_VOLUME = 0.14;
+const MP3_VOLUME = 0.62;
+
+class AudioEngine {
+  private ctx: AudioContext | null = null;
+  private master: GainNode | null = null;
+  private oscRoot: OscillatorNode | null = null;
+  private oscFifth: OscillatorNode | null = null;
+  private padGain: GainNode | null = null;
+  private delayWet: GainNode | null = null;
+  private htmlAudio: HTMLAudioElement | null = null;
+  private mp3Broken = false;
+  private bellTimer: ReturnType<typeof setTimeout> | null = null;
+  private slot: Slot = "intro";
+  private started = false;
+  private muted = false;
+
+  /** Must be called from a user gesture (the "Step Inside" click). */
+  start(): void {
+    if (this.started) return;
+    this.started = true;
+    try {
+      const Ctor =
+        window.AudioContext ??
+        (window as unknown as { webkitAudioContext?: typeof AudioContext })
+          .webkitAudioContext;
+      if (!Ctor) return;
+      this.ctx = new Ctor();
+      void this.ctx.resume();
+      this.buildGenerative();
+      this.tryMp3(this.slot);
+      this.scheduleBell();
+    } catch {
+      /* no audio available — stay silent, never block the experience */
+    }
   }
 
-  private makeHowl(track: TrackId): Howl {
-    return new Howl({
-      src: [tracks[track]],
-      loop: true,
-      volume: 0,
-      html5: false,
-      preload: true,
+  private buildGenerative(): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+
+    const master = ctx.createGain();
+    master.gain.value = this.muted ? 0 : GENERATIVE_VOLUME;
+    master.connect(ctx.destination);
+    this.master = master;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.value = 760;
+    filter.Q.value = 0.4;
+    filter.connect(master);
+
+    const pad = ctx.createGain();
+    pad.gain.value = 0.55;
+    pad.connect(filter);
+    this.padGain = pad;
+
+    const t = ctx.currentTime;
+    const tuning = TUNING[this.slot];
+
+    const oscA = ctx.createOscillator();
+    oscA.type = "sine";
+    oscA.frequency.setValueAtTime(tuning.root, t);
+    const gainA = ctx.createGain();
+    gainA.gain.value = 0.5;
+    oscA.connect(gainA);
+    gainA.connect(pad);
+    oscA.start(t);
+    this.oscRoot = oscA;
+
+    const oscB = ctx.createOscillator();
+    oscB.type = "sine";
+    oscB.frequency.setValueAtTime(tuning.fifth, t);
+    oscB.detune.setValueAtTime(4, t);
+    const gainB = ctx.createGain();
+    gainB.gain.value = 0.24;
+    oscB.connect(gainB);
+    gainB.connect(pad);
+    oscB.start(t);
+    this.oscFifth = oscB;
+
+    const oscC = ctx.createOscillator();
+    oscC.type = "triangle";
+    oscC.frequency.setValueAtTime(tuning.root * 2, t);
+    const gainC = ctx.createGain();
+    gainC.gain.value = 0.07;
+    oscC.connect(gainC);
+    gainC.connect(pad);
+    oscC.start(t);
+
+    const lfo = ctx.createOscillator();
+    lfo.type = "sine";
+    lfo.frequency.value = 0.07;
+    const lfoGain = ctx.createGain();
+    lfoGain.gain.value = 0.22;
+    lfo.connect(lfoGain);
+    lfoGain.connect(pad.gain);
+    lfo.start(t);
+
+    const delay = ctx.createDelay(1.2);
+    delay.delayTime.value = 0.38;
+    const feedback = ctx.createGain();
+    feedback.gain.value = 0.34;
+    const wet = ctx.createGain();
+    wet.gain.value = 0.0;
+    delay.connect(feedback);
+    feedback.connect(delay);
+    delay.connect(wet);
+    wet.connect(master);
+    this.delayWet = wet;
+  }
+
+  private tryMp3(slot: Slot): void {
+    if (typeof window === "undefined") return;
+    const previous = this.htmlAudio;
+    if (previous) {
+      previous.pause();
+      previous.src = "";
+    }
+    this.mp3Broken = false;
+
+    const audio = new window.Audio();
+    audio.loop = true;
+    audio.preload = "auto";
+    audio.volume = MP3_VOLUME;
+    audio.muted = this.muted;
+
+    audio.addEventListener("error", () => {
+      if (this.htmlAudio !== audio) return;
+      this.mp3Broken = true;
+      this.htmlAudio = null;
+      this.setGenerativeVolume(GENERATIVE_VOLUME);
     });
-  }
-
-  private getHowl(track: TrackId): Howl {
-    const existing = this.preloaded.get(track);
-    if (existing) return existing;
-    const howl = this.makeHowl(track);
-    this.preloaded.set(track, howl);
-    return howl;
-  }
-
-  /** Begin loading a track in the background (for pre-rolling the next act). */
-  preload(track: TrackId) {
-    if (!this.unlocked) return;
-    const howl = this.getHowl(track);
-    if (!howl.state()) howl.load();
-  }
-
-  /** Crossfade to a track. Same track → no-op. */
-  play(track: TrackId, fade = 2400) {
-    if (!this.unlocked) return;
-    if (this.current?.id === track) return;
-    const next = this.getHowl(track);
-    if (!next.state()) next.load();
-
-    const startWhenReady = () => {
-      next.volume(0);
-      next.play();
-      next.fade(0, this.targetVolume(), fade);
-      next.once("playerror", () => {
-        /* placeholder missing or blocked — continue in silence */
+    audio.addEventListener("canplay", () => {
+      if (this.htmlAudio !== audio) return;
+      audio.play().catch(() => {
+        /* autoplay refused — generative score keeps playing */
       });
+      this.setGenerativeVolume(0.05);
+    });
 
-      const prev = this.current;
-      this.current = { howl: next, id: track };
-      if (prev) {
-        const prevHowl = prev.howl;
-        prevHowl.fade(prevHowl.volume(), 0, fade * 0.8);
-        prevHowl.once("fade", () => {
-          prevHowl.stop();
-          prevHowl.unload();
-          this.preloaded.delete(prev.id);
-        });
-      }
+    audio.src = tracks[slot];
+    audio.load();
+    this.htmlAudio = audio;
+  }
+
+  private setGenerativeVolume(v: number): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.master) return;
+    const target = this.muted ? 0 : v;
+    this.master.gain.cancelScheduledValues(ctx.currentTime);
+    this.master.gain.linearRampToValueAtTime(target, ctx.currentTime + 1.4);
+  }
+
+  private scheduleBell(): void {
+    const ring = () => {
+      this.ringBell();
+      this.bellTimer = setTimeout(ring, 7000 + Math.random() * 9000);
     };
-
-    if (next.state() === "loaded") startWhenReady();
-    else next.once("load", startWhenReady);
+    this.bellTimer = setTimeout(ring, 4200);
   }
 
-  private targetVolume(): number {
-    const { muted, volume } = useExperience.getState();
-    return muted ? 0 : volume * 0.8;
+  private ringBell(): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.master || !this.delayWet) return;
+    const t = ctx.currentTime;
+    const freq = BELLS[Math.floor(Math.random() * BELLS.length)];
+
+    const osc = ctx.createOscillator();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(freq, t);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(0.05, t + 0.06);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 3.6);
+    osc.connect(gain);
+    gain.connect(this.master);
+    gain.connect(this.delayWet);
+    osc.start(t);
+    osc.stop(t + 4);
   }
 
-  /** Apply current mute/volume from the store to the live music voice. */
-  applyVolumes() {
-    const { muted, volume } = useExperience.getState();
-    Howler.volume(volume);
-    if (this.current) {
-      this.current.howl.volume(muted ? 0 : volume * 0.8);
+  setSlot(slot: Slot): void {
+    if (!this.started || slot === this.slot) return;
+    this.slot = slot;
+    const ctx = this.ctx;
+    if (ctx && this.oscRoot && this.oscFifth) {
+      const tuning = TUNING[slot];
+      const t = ctx.currentTime;
+      this.oscRoot.frequency.linearRampToValueAtTime(tuning.root, t + 2.4);
+      this.oscFifth.frequency.linearRampToValueAtTime(tuning.fifth, t + 2.4);
+    }
+    if (!this.mp3Broken) {
+      this.tryMp3(slot);
     }
   }
 
-  sfx(id: SfxId, volume = 0.5) {
-    if (!this.unlocked) return;
-    let howl = this.sfxCache.get(id);
-    if (!howl) {
-      howl = new Howl({ src: [sfx[id]], volume, preload: true });
-      this.sfxCache.set(id, howl);
+  toggleMute(): boolean {
+    this.muted = !this.muted;
+    if (this.master && this.ctx) {
+      const target = this.muted ? 0 : this.mp3Broken ? GENERATIVE_VOLUME : 0.05;
+      this.master.gain.cancelScheduledValues(this.ctx.currentTime);
+      this.master.gain.linearRampToValueAtTime(
+        target,
+        this.ctx.currentTime + 0.5,
+      );
     }
-    howl.volume(volume);
-    howl.play();
+    if (this.htmlAudio) {
+      this.htmlAudio.muted = this.muted;
+    }
+    return this.muted;
   }
 
-  stopAll() {
-    this.current?.howl.stop();
-    this.current = null;
+  get isMuted(): boolean {
+    return this.muted;
   }
 }
 
-export const audioDirector = new AudioDirector();
-
-/** Keep the store (mute / volume slider) and Howler in sync. */
-export function bindAudioToStore() {
-  useExperience.subscribe((state, prev) => {
-    if (state.muted !== prev.muted || state.volume !== prev.volume) {
-      audioDirector.applyVolumes();
-    }
-  });
-}
+export const audio = new AudioEngine();
