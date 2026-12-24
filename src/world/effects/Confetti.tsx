@@ -43,7 +43,7 @@ export default function Confetti() {
     return bus.on("celebrate", (payload) => {
       const origin = (payload as [number, number, number]) ?? [0, 0, 0];
       burst.current = true;
-      parts.current.forEach((p, i) => {
+      parts.current.forEach((p) => {
         p.pos.set(
           origin[0] + (Math.random() - 0.5) * 0.24,
           origin[1] + (Math.random() - 0.5) * 0.1,

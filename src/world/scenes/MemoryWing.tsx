@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import gsap from "gsap";
@@ -208,7 +208,6 @@ function GalleryRoom() {
   useEffect(() => {
     useStore.getState().setPrompt("moments, framed and waiting");
     audio.playFor("memories", 1.6);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return (
     <RoomShell width={11} height={3.3} ambient={0.34} wallColor="#131922">
@@ -292,7 +291,6 @@ function LibraryRoom() {
   useEffect(() => {
     useStore.getState().setPrompt("every conversation, shelved");
     audio.playFor("memories", 1.6);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return (
     <RoomShell width={11} height={3.3} ambient={0.3} wallColor="#101724">
@@ -513,7 +511,6 @@ function KeepsakeRoom() {
   useEffect(() => {
     useStore.getState().setPrompt("small things, kept");
     audio.playFor("memories", 1.6);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   return (

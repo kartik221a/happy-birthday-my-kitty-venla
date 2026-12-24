@@ -1,8 +1,9 @@
 "use client";
 
-import { useMemo, useRef } from "react";
+import { useId, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import { hashString, mulberry32 } from "@/lib/svg";
 
 interface SnowProps {
   count?: number;
@@ -52,19 +53,21 @@ export default function Snow({
   size = 2.2,
 }: SnowProps) {
   const mat = useRef<THREE.ShaderMaterial>(null);
+  const reactId = useId();
 
   const { positions, seeds } = useMemo(() => {
+    const rand = mulberry32(hashString(reactId));
     const positions = new Float32Array(count * 3);
     const seeds = new Float32Array(count);
     for (let i = 0; i < count; i++) {
-      positions[i * 3] = center[0] + (Math.random() - 0.5) * area[0];
+      positions[i * 3] = center[0] + (rand() - 0.5) * area[0];
       positions[i * 3 + 1] = center[1];
-      positions[i * 3 + 2] = center[2] + (Math.random() - 0.5) * area[2];
-      seeds[i] = Math.random();
+      positions[i * 3 + 2] = center[2] + (rand() - 0.5) * area[2];
+      seeds[i] = rand();
     }
     return { positions, seeds };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [count]);
+  }, [count, reactId]);
 
   useFrame((state) => {
     if (mat.current) mat.current.uniforms.uTime.value = state.clock.elapsedTime;

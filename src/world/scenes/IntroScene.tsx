@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import gsap from "gsap";
-import RoomShell, { FLOOR_Y } from "./RoomShell";
+import { FLOOR_Y } from "./RoomShell";
 import Flame from "../effects/Flame";
 import Dust from "../effects/Dust";
 import Stars from "../effects/Stars";

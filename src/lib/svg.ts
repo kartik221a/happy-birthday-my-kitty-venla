@@ -13,6 +13,16 @@ export function mulberry32(seed: number) {
   };
 }
 
+/** FNV-1a hash — maps a string (e.g. a React useId) to a uint32 seed. */
+export function hashString(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
 /** Draw with canvas 2D into a texture. */
 export function makeCanvasTexture(
   width: number,

@@ -41,7 +41,6 @@ export default function Cat({
   rotationY = 0,
   scale = 1,
   interactive = false,
-  celebrate = false,
 }: CatProps) {
   const bodyTex = useSvgTexture(catBodySVG, 400, 300);
   const tailTex = useSvgTexture(catTailSVG, 240, 120);

@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import gsap from "gsap";
 import { FLOOR_Y } from "./RoomShell";
 import Dust from "../effects/Dust";
 import Snow from "../effects/Snow";
@@ -92,8 +91,6 @@ const LAKE_FRAG = /* glsl */ `
   }
 `;
 
-const AURORA_UNIFORMS = { uTime: { value: 0 } };
-
 // ---------------------------------------------------------------------------
 // helpers
 // ---------------------------------------------------------------------------
@@ -155,7 +152,6 @@ export default function AuroraScene() {
     audio.playFor("aurora", 4.5);
     const t = window.setTimeout(() => useStore.getState().beginFinal(), 7200);
     return () => window.clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useFrame((state) => {

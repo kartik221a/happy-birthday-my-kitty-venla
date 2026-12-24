@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { X } from "lucide-react";
 import { useStore, type InspectData } from "@/lib/store";
@@ -9,11 +9,11 @@ import { svgDataUri } from "@/lib/svg";
 /** Ornate inspection card — photographs, letters and small discoveries. */
 export default function InspectModal() {
   const inspect = useStore((s) => s.inspect);
-  const [imgFailed, setImgFailed] = useState(false);
-
-  useEffect(() => {
-    setImgFailed(false);
-  }, [inspect?.image]);
+  const imageKey = inspect?.image ?? "fallback";
+  // Track which image failed to load; reset happens implicitly when the
+  // image changes because imgFailed is derived from the key.
+  const [failedKey, setFailedKey] = useState<string | null>(null);
+  const imgFailed = failedKey === imageKey;
 
   return (
     <AnimatePresence>
@@ -63,7 +63,7 @@ export default function InspectModal() {
                   }
                   alt={inspect.title}
                   className="w-full object-contain max-h-72"
-                  onError={() => setImgFailed(true)}
+                  onError={() => setFailedKey(imageKey)}
                 />
               </div>
             )}

@@ -1,8 +1,9 @@
 "use client";
 
-import { useMemo, useRef } from "react";
+import { useId, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import { hashString, mulberry32 } from "@/lib/svg";
 
 interface SmokeProps {
   origin: [number, number, number];
@@ -77,21 +78,23 @@ export default function Smoke({
   const geo = useRef<THREE.BufferGeometry>(null);
   const nextSpawn = useRef(0);
   const cursor = useRef(0);
+  const reactId = useId();
 
   const { positions, births, seeds } = useMemo(() => {
+    const rand = mulberry32(hashString(reactId));
     const positions = new Float32Array(count * 3);
     const births = new Float32Array(count);
     const seeds = new Float32Array(count);
     for (let i = 0; i < count; i++) {
-      positions[i * 3] = origin[0] + (Math.random() - 0.5) * 0.012;
+      positions[i * 3] = origin[0] + (rand() - 0.5) * 0.012;
       positions[i * 3 + 1] = origin[1];
-      positions[i * 3 + 2] = origin[2] + (Math.random() - 0.5) * 0.012;
+      positions[i * 3 + 2] = origin[2] + (rand() - 0.5) * 0.012;
       births[i] = -1000;
-      seeds[i] = Math.random();
+      seeds[i] = rand();
     }
     return { positions, births, seeds };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [count]);
+  }, [count, reactId]);
 
   useFrame((state) => {
     const m = mat.current;

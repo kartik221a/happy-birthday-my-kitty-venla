@@ -75,7 +75,6 @@ export default function CameraRig() {
       duration: 2.6,
       ease: "power2.out",
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase]);
 
   useFrame((state, delta) => {
