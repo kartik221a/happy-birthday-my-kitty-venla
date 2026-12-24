@@ -12,6 +12,12 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+
+    // sandbox-only folders, not part of the site
+    "skills/**",
+    "scripts/**",
+    "upload/**",
+    "download/**",
   ]),
 ]);
 

@@ -1,151 +1,434 @@
 "use client";
 
-import dynamic from "next/dynamic";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { experience, railLabels } from "@/content/content";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { NightCanvas } from "./NightCanvas";
+import { Medallion } from "./Medallion";
+import { bus } from "@/lib/bus";
 import { audio } from "@/lib/audio";
 import type { TrackId } from "@/content/content";
+import {
+  candles,
+  candleCount,
+  railLabels,
+  chaos,
+  experience,
+  hall,
+  proposal,
+  finale,
+} from "@/content/content";
+import type { EngineHandle } from "@/world/NightEngine";
 
-const HallScene = dynamic(
-  () => import("./scenes/HallScene").then((m) => ({ default: m.HallScene })),
-  { ssr: false, loading: () => <div className="absolute inset-0 bg-[#05070d]" /> },
-);
-
-import { IntroScene } from "./scenes/IntroScene";
-import { CandlesScene } from "./scenes/CandlesScene";
-import { ChaosScene } from "./scenes/ChaosScene";
-import { ProposalScene } from "./scenes/ProposalScene";
-import { FinaleScene } from "./scenes/FinaleScene";
-
-const ART_TO_PRELOAD = [
-  "/art/chapter-0-gate.png",
-  "/art/chapter-1-parlor.jpg",
-  "/art/chapter-2-feed.jpg",
-  "/art/chapter-2-smear.jpg",
-  "/art/chapter-3-corridor.jpg",
-  "/art/chapter-4-garden.jpg",
-  "/art/chapter-5-aurora.jpg",
-];
-
-const AUDIO_SLOTS: TrackId[] = [
-  "intro",
-  "candles",
-  "chaos",
-  "hall",
-  "question",
-  "finale",
-];
-
+const AUDIO_SLOTS: TrackId[] = ["intro", "candles", "chaos", "hall", "question", "finale"];
 const TOTAL_CHAPTERS = 6;
 
+interface Smear {
+  id: number;
+  x: number;
+  y: number;
+}
+
 export function Experience() {
+  const engineRef = useRef<EngineHandle | null>(null);
+  const [engineReady, setEngineReady] = useState(false);
+  const [progress, setProgress] = useState(0);
   const [chapter, setChapter] = useState(0);
-  const [veiled, setVeiled] = useState(true);
   const [fading, setFading] = useState(false);
   const [muted, setMuted] = useState(false);
-  const timersRef = useRef<number[]>([]);
+
+  /* chapter I state */
+  const [litCount, setLitCount] = useState(candleCount);
+  const [cutPhase, setCutPhase] = useState<"candles" | "cut" | "sliced">("candles");
+
+  /* chapter II state */
+  const [chaosStep, setChaosStep] = useState<"feed-her" | "feed-you" | "done">("feed-her");
+  const [smears, setSmears] = useState<Smear[]>([]);
+
+  /* chapter IV state */
+  const [answered, setAnswered] = useState(false);
+  const [noPos, setNoPos] = useState({ x: 0, y: 0 });
+  const [noTaunt, setNoTaunt] = useState<string | null>(null);
+  const noRunsRef = useRef(0);
+
+  /* chapter V state */
+  const [letterOpen, setLetterOpen] = useState(false);
+
   const transitionRef = useRef(false);
+  const offRefs = useRef<Array<() => void>>([]);
 
-  /* preload every illustration up front — all Stitch art is local */
+  /* ---------- bus wiring ---------- */
   useEffect(() => {
-    let done = 0;
-    let settled = false;
-    const settle = () => {
-      if (settled) return;
-      settled = true;
-      setVeiled(false);
-    };
-    const safety = window.setTimeout(settle, 3800);
-    timersRef.current.push(safety);
-    ART_TO_PRELOAD.slice(0, 2).forEach((src) => {
-      const img = new window.Image();
-      img.onload = () => {
-        done += 1;
-        if (done >= 2) settle();
-      };
-      img.onerror = () => {
-        done += 1;
-        if (done >= 2) settle();
-      };
-      img.src = src;
-    });
-    ART_TO_PRELOAD.slice(2).forEach((src) => {
-      const img = new window.Image();
-      img.src = src;
-    });
-    return () => window.clearTimeout(safety);
+    const offs: Array<() => void> = [];
+    offs.push(
+      bus.on("candles:progress", ({ out }) => setLitCount(candleCount - out)),
+      bus.on("cake:phase", ({ phase }) => setCutPhase(phase)),
+      bus.on("chaos:round", ({ round }) => setChaosStep(round % 2 === 1 ? "feed-you" : "feed-her")),
+      bus.on("chaos:done", () => setChaosStep("done")),
+      bus.on("chaos:smear", ({ x, y }) => {
+        setSmears((prev) => [...prev.slice(-3), { id: Date.now() + Math.random(), x, y }]);
+      }),
+    );
+    offRefs.current = offs;
+    return () => offs.forEach((off) => off());
   }, []);
 
-  useEffect(() => {
-    const timers = timersRef.current;
-    return () => timers.forEach((t) => window.clearTimeout(t));
+  /* mic stop lives on a ref so goTo can call it safely */
+  const stopMicRef = useRef<() => void>(() => {});
+
+  /* ---------- chapter transitions ---------- */
+  const goTo = useCallback((next: number) => {
+    if (transitionRef.current) return;
+    transitionRef.current = true;
+    setFading(true);
+    window.setTimeout(() => {
+      const clamped = Math.max(0, Math.min(TOTAL_CHAPTERS - 1, next));
+      /* per-chapter resets happen with the swap, inside the fade */
+      if (clamped === 1) {
+        setLitCount(candleCount);
+        setCutPhase("candles");
+      } else if (clamped === 2) {
+        setChaosStep("feed-her");
+        setSmears([]);
+      } else if (clamped === 4) {
+        setAnswered(false);
+        noRunsRef.current = 0;
+        setNoTaunt(null);
+        setNoPos({ x: 0, y: 0 });
+      } else if (clamped === 5) {
+        setLetterOpen(false);
+      }
+      stopMicRef.current();
+      setChapter(clamped);
+      window.setTimeout(() => {
+        setFading(false);
+        transitionRef.current = false;
+      }, 180);
+    }, 700);
   }, []);
 
-  const goTo = useCallback(
-    (next: number) => {
-      if (transitionRef.current) return;
-      transitionRef.current = true;
-      setFading(true);
-      const t1 = window.setTimeout(() => {
-        setChapter(Math.max(0, Math.min(TOTAL_CHAPTERS - 1, next)));
-        const t2 = window.setTimeout(() => {
-          setFading(false);
-          transitionRef.current = false;
-        }, 140);
-        timersRef.current.push(t2);
-      }, 680);
-      timersRef.current.push(t1);
-    },
-    [],
-  );
+  const advanceRef = useRef<() => void>(() => {});
+  useEffect(() => {
+    advanceRef.current = () => goTo(chapter + 1);
+  }, [goTo, chapter]);
 
-  const advance = useCallback(() => goTo(chapter + 1), [chapter, goTo]);
-  const restart = useCallback(() => goTo(0), [goTo]);
+  useEffect(() => {
+    const engine = engineRef.current;
+    if (!engine || !engineReady) return;
+    engine.onAdvance = () => advanceRef.current();
+    engine.goTo(chapter);
+  }, [engineReady, chapter, goTo]);
+
+  /* audio slot */
+  useEffect(() => {
+    audio.setSlot(AUDIO_SLOTS[chapter]);
+  }, [chapter]);
 
   const start = useCallback(() => {
     audio.start();
     setMuted(audio.isMuted);
-    advance();
-  }, [advance]);
-
-  useEffect(() => {
-    audio.setSlot(AUDIO_SLOTS[chapter]);
-  }, [chapter]);
+    engineRef.current?.enterGate();
+  }, []);
 
   const toggleMute = useCallback(() => {
     setMuted(audio.toggleMute());
   }, []);
 
+  /* ---------- real blowing ---------- */
+  const [micOn, setMicOn] = useState(false);
+  const micCleanupRef = useRef<Array<() => void>>([]);
+  const stopMic = useCallback(() => {
+    micCleanupRef.current.forEach((fn) => fn());
+    micCleanupRef.current = [];
+    setMicOn(false);
+  }, []);
+  useEffect(() => {
+    stopMicRef.current = stopMic;
+  }, [stopMic]);
+
+  const toggleMic = useCallback(async () => {
+    if (micOn) {
+      stopMic();
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const AudioCtx =
+        window.AudioContext ??
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const ctx = new AudioCtx();
+      const source = ctx.createMediaStreamSource(stream);
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 512;
+      source.connect(analyser);
+      const data = new Uint8Array(analyser.fftSize);
+      let raf = 0;
+      const tick = () => {
+        analyser.getByteTimeDomainData(data);
+        let sum = 0;
+        for (let i = 0; i < data.length; i += 1) {
+          const v = (data[i] - 128) / 128;
+          sum += v * v;
+        }
+        engineRef.current?.micVolume(Math.sqrt(sum / data.length) * 3.2);
+        raf = requestAnimationFrame(tick);
+      };
+      raf = requestAnimationFrame(tick);
+      const stop = () => {
+        cancelAnimationFrame(raf);
+        stream.getTracks().forEach((t) => t.stop());
+        void ctx.close();
+      };
+      micCleanupRef.current.push(stop);
+      setMicOn(true);
+    } catch {
+      setMicOn(false);
+    }
+  }, [micOn, stopMic]);
+
+  useEffect(
+    () => () => {
+      micCleanupRef.current.forEach((fn) => fn());
+    },
+    [],
+  );
+
+  /* ---------- the shy no ---------- */
+  const dodgeNo = useCallback(() => {
+    noRunsRef.current += 1;
+    setNoTaunt(proposal.noTaunts[(noRunsRef.current - 1) % proposal.noTaunts.length]);
+    setNoPos({
+      x: (Math.random() - 0.5) * 46,
+      y: (Math.random() - 0.5) * 30,
+    });
+  }, []);
+
+  const sayYes = useCallback(() => {
+    setAnswered(true);
+    engineRef.current?.celebrate();
+  }, []);
+
+  const smearsKey = smears.map((s) => `${s.id}`).join(",");
+
   return (
     <main className="relative h-dvh w-screen overflow-hidden bg-midnight text-ivory">
-      {/* active chapter */}
-      <div className="absolute inset-0">
-        {veiled ? (
-          <div className="nocturne-backdrop absolute inset-0 flex items-center justify-center">
-            <p className="font-whisper text-sm italic tracking-wide text-ivory/60">
-              {experience.loading}…
-            </p>
-          </div>
-        ) : chapter === 0 ? (
-          <IntroScene onStart={start} />
-        ) : chapter === 1 ? (
-          <CandlesScene onDone={advance} />
-        ) : chapter === 2 ? (
-          <ChaosScene onDone={advance} />
-        ) : chapter === 3 ? (
-          <HallScene onArrive={advance} />
-        ) : chapter === 4 ? (
-          <ProposalScene onDone={advance} />
-        ) : (
-          <FinaleScene onRestart={restart} />
-        )}
+      <NightCanvas
+        onProgress={setProgress}
+        onEngine={(e) => {
+          engineRef.current = e;
+          (window as unknown as { __night?: EngineHandle }).__night = e;
+          setEngineReady(true);
+        }}
+      />
+
+      {/* film grain + vignette over the 3D night */}
+      <div aria-hidden className="pointer-events-none absolute inset-0 z-[5]">
+        <div className="vignette-overlay absolute inset-0 opacity-80" />
+        <div className="grain-layer absolute inset-0 opacity-25" />
       </div>
 
+      {/* loading veil */}
+      {!engineReady ? (
+        <div className="nocturne-backdrop absolute inset-0 z-40 flex flex-col items-center justify-center gap-6">
+          <p className="font-whisper text-sm italic tracking-wide text-ivory/60">
+            {experience.loading}…
+          </p>
+          <div className="h-px w-56 overflow-hidden bg-ivory/10">
+            <div
+              className="h-full bg-gold transition-all duration-300"
+              style={{ width: `${Math.round(progress * 100)}%` }}
+            />
+          </div>
+          <p className="font-sans text-[10px] uppercase tracking-[0.3em] text-ivory/35">
+            {Math.round(progress * 100)}%
+          </p>
+        </div>
+      ) : null}
+
+      {/* ---------- chapter overlays ---------- */}
+      {engineReady ? (
+        <>
+          {chapter === 0 ? (
+            <ChapterCaption>
+              <p className="kicker">{experience.kicker}</p>
+              <h1 className="title text-glow">{experience.title}</h1>
+              <p className="whisper">{experience.whisper}</p>
+              <p className="micro-hint">{experience.soundHint}</p>
+              <Medallion label={experience.enter} onClick={start} ariaLabel="Step inside" pulse />
+            </ChapterCaption>
+          ) : null}
+
+          {chapter === 1 ? (
+            <ChapterCaption>
+              {cutPhase === "candles" ? (
+                <>
+                  <p className="kicker">{candles.kicker}</p>
+                  <h1 className="title drop-dark">{candles.title}</h1>
+                  <p className="whisper">{candles.subtitle}</p>
+                  <div role="group" aria-label="Candle progress" className="mb-6 flex items-center justify-center gap-2">
+                    {Array.from({ length: candleCount }, (_, i) => (
+                      <span
+                        key={i}
+                        className={`candle-dot h-2 w-2 rounded-full bg-gold ${i < candleCount - litCount ? "extinguished" : ""}`}
+                      />
+                    ))}
+                  </div>
+                  <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-4">
+                    <Medallion
+                      label={candles.micLabel}
+                      onClick={() => void toggleMic()}
+                      ariaLabel="Blow for real with the microphone"
+                      small
+                      pulse={micOn}
+                    />
+                    <Medallion
+                      label={candles.blowLabel}
+                      onClick={() => engineRef.current?.blowCandles()}
+                      ariaLabel="Blow all the candles out"
+                    />
+                  </div>
+                  {micOn ? (
+                    <p className="micro-hint hint-pulse">{candles.micHint}</p>
+                  ) : null}
+                </>
+              ) : cutPhase === "cut" ? (
+                <>
+                  <p className="kicker">{candles.cutKicker}</p>
+                  <h1 className="title drop-dark">{candles.cutTitle}</h1>
+                  <p className="whisper">{candles.cutSubtitle}</p>
+                  <p className="micro-hint hint-pulse">drag across the cake</p>
+                </>
+              ) : (
+                <>
+                  <p className="kicker">{candles.cutKicker}</p>
+                  <h1 className="title drop-dark">{candles.slicedTitle}</h1>
+                  <p className="whisper">{candles.slicedSubtitle}</p>
+                </>
+              )}
+            </ChapterCaption>
+          ) : null}
+
+          {chapter === 2 ? (
+            <ChapterCaption>
+              <p className="kicker">{chaos.kicker}</p>
+              <h1 className="title drop-dark">{chaos.title}</h1>
+              <p className="whisper">
+                {chaosStep === "feed-her"
+                  ? chaos.feedHer
+                  : chaosStep === "feed-you"
+                    ? chaos.feedYou
+                    : chaos.doneSubtitle}
+              </p>
+              {chaosStep === "done" ? (
+                <div className="pointer-events-auto">
+                  <Medallion
+                    label={chaos.continueLabel}
+                    onClick={() => goTo(3)}
+                    ariaLabel="Walk it off — continue"
+                    pulse
+                  />
+                </div>
+              ) : (
+                <p className="micro-hint hint-pulse">
+                  {chaosStep === "feed-her" ? chaos.nom : chaos.smear}
+                </p>
+              )}
+            </ChapterCaption>
+          ) : null}
+
+          {chapter === 3 ? (
+            <ChapterCaption top>
+              <p className="kicker">{hall.kicker}</p>
+              <h1 className="title drop-dark">{hall.title}</h1>
+              <p className="whisper">{hall.subtitle}</p>
+              <p className="micro-hint hint-pulse">{hall.hint}</p>
+            </ChapterCaption>
+          ) : null}
+
+          {chapter === 4 ? (
+            <div className="pointer-events-none absolute inset-0 z-30 flex items-end justify-center px-6 pb-10 sm:pb-14">
+              <div className="pointer-events-auto flex max-w-2xl flex-col items-center text-center">
+                <p className="kicker">{proposal.kicker}</p>
+                {!answered ? (
+                  <>
+                    <p className="font-whisper mb-5 max-w-xl text-base italic leading-relaxed text-ivory/85 drop-dark sm:text-lg">
+                      {proposal.letter}
+                    </p>
+                    <h1 className="font-serif mb-8 text-4xl font-normal tracking-wide text-ivory text-glow sm:text-5xl">
+                      {proposal.question}
+                    </h1>
+                    <div className="relative flex items-center gap-6">
+                      <button
+                        type="button"
+                        onClick={sayYes}
+                        className="medallion-btn rounded-full px-10 py-4 font-sans text-lg font-semibold uppercase tracking-[0.22em] text-[#2a1d06]"
+                      >
+                        {proposal.yes}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={dodgeNo}
+                        className="rounded-full border border-ivory/25 px-5 py-3 font-sans text-sm lowercase tracking-widest text-ivory/60 transition-transform"
+                        style={{ transform: `translate(${noPos.x}px, ${noPos.y}px)` }}
+                      >
+                        {noTaunt ?? proposal.no}
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <h1 className="font-serif mb-4 text-4xl font-normal tracking-wide text-ivory text-glow sm:text-5xl">
+                      {proposal.afterYes}
+                    </h1>
+                    <Medallion
+                      label={proposal.continueLabel}
+                      onClick={() => goTo(5)}
+                      ariaLabel="To the epilogue"
+                      pulse
+                    />
+                  </>
+                )}
+              </div>
+            </div>
+          ) : null}
+
+          {chapter === 5 ? (
+            <ChapterCaption>
+              <p className="kicker">{finale.kicker}</p>
+              <h1 className="title text-glow">{finale.title}</h1>
+              <p className="whisper">{finale.dedication}</p>
+              {!letterOpen ? (
+                <div className="pointer-events-auto">
+                  <Medallion
+                    label={finale.letterButton}
+                    onClick={() => setLetterOpen(true)}
+                    ariaLabel="Open the letter"
+                    pulse
+                  />
+                </div>
+              ) : (
+                <div className="ornate-card pointer-events-auto mt-2 w-full max-w-xl rounded-sm p-7 text-left">
+                  <h2 className="font-script mb-4 text-3xl text-goldpale">{finale.letterTitle}</h2>
+                  {finale.letter.split("\n\n").map((para) => (
+                    <p key={para.slice(0, 18)} className="font-whisper mb-3 text-[15px] leading-relaxed text-ivory/90">
+                      {para}
+                    </p>
+                  ))}
+                  <p className="font-script mt-4 text-right text-2xl text-goldpale">{finale.signature}</p>
+                  <button
+                    type="button"
+                    onClick={() => goTo(0)}
+                    className="restart-link mt-5 block"
+                  >
+                    {finale.restart}
+                  </button>
+                </div>
+              )}
+            </ChapterCaption>
+          ) : null}
+        </>
+      ) : null}
+
       {/* chapter rail */}
-      <nav
-        aria-label="Chapters"
-        className="absolute left-1/2 top-5 z-40 flex -translate-x-1/2 items-center gap-3"
-      >
+      <nav aria-label="Chapters" className="absolute left-1/2 top-5 z-40 flex -translate-x-1/2 items-center gap-3">
         {railLabels.map((label, i) => (
           <span
             key={label}
@@ -165,17 +448,7 @@ export function Experience() {
           aria-label={muted ? "Unmute the night" : "Mute the night"}
           className="absolute right-5 top-5 z-40 rounded-full border border-gold/30 bg-midnight/50 p-2 text-goldpale/80 transition-colors duration-300 hover:border-gold/70 hover:text-goldpale"
         >
-          <svg
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.6"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden
-          >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
             <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
             {muted ? (
               <>
@@ -192,13 +465,36 @@ export function Experience() {
         </button>
       ) : null}
 
+      {/* cream smears on the lens */}
+      <div key={smearsKey} aria-hidden className="pointer-events-none fixed inset-0 z-[35]">
+        {smears.map((s) => (
+          <span
+            key={s.id}
+            className="cream-smear"
+            style={{ left: `${s.x * 100}%`, top: `${s.y * 100}%` }}
+          />
+        ))}
+      </div>
+
       {/* the fade between chapters */}
       <div
         aria-hidden
-        className={`black-fade pointer-events-none fixed inset-0 z-50 ${
-          fading ? "opacity-100" : "opacity-0"
-        }`}
+        className={`black-fade pointer-events-none fixed inset-0 z-50 ${fading ? "opacity-100" : "opacity-0"}`}
       />
     </main>
+  );
+}
+
+/* ---------------- caption shell ---------------- */
+
+function ChapterCaption({ children, top = false }: { children: ReactNode; top?: boolean }) {
+  return (
+    <div
+      className={`pointer-events-none absolute inset-x-0 z-30 flex w-full flex-col items-center px-6 text-center ${
+        top ? "top-24 pb-0" : "bottom-0 pb-10 sm:pb-14"
+      }`}
+    >
+      <div className="fade-up flex max-w-2xl flex-col items-center">{children}</div>
+    </div>
   );
 }

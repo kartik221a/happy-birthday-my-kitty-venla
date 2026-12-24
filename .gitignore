@@ -39,3 +39,11 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# sandbox folders
+/skills
+/scripts
+/upload
+/download
+/dev.log
+tool-results/

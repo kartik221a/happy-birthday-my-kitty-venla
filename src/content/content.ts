@@ -3,9 +3,9 @@
  *  ALL PERSONAL CONTENT LIVES HERE — EDIT THIS FILE ONLY.
  * ============================================================
  *
- *  · Art lives in /public/art/ (generated with Google Stitch,
- *    downloaded locally so nothing ever expires).
- *  · To swap an illustration for a real photo: drop the file
+ *  · The 3D night is built from CC0 models in /public/models
+ *    (see models/CREDITS.md for every asset and its license).
+ *  · To swap a corridor frame for a real photo: drop the file
  *    into /public/photos/ and set the `src` field below.
  *  · Music: drop MP3s into /public/audio/ with the exact
  *    filenames listed in `tracks`. Until then a quiet
@@ -18,7 +18,7 @@ export const experience = {
   title: "A Night Made For You",
   whisper: "Some nights happen once. This one was built for you.",
   enter: ["Step", "Inside"] as const,
-  loading: "warming the candlelight",
+  loading: "building your night",
   soundHint: "best with sound on",
 };
 
@@ -36,62 +36,31 @@ export const railLabels = [
 export const candles = {
   kicker: "Chapter I · Make a Wish",
   title: "Nineteen Candles",
-  subtitle: "Close your eyes. Touch each flame, one by one.",
+  subtitle: "Touch each flame, one by one — or blow for real.",
+  micLabel: ["Blow", "For Real"] as const,
+  micHint: "allow the microphone and puff at your screen",
   blowLabel: ["Blow", "Them", "Out"] as const,
   afterWish: "The room holds its breath.",
   cutKicker: "Chapter I · Cut the Cake",
   cutTitle: "The First Slice",
-  cutSubtitle: "Drag the knife across the cake — slowly, like it matters.",
-  hintDrag: "drag across the cake",
+  cutSubtitle: "Drag the knife all the way across the cake — slowly, like it matters.",
+  slicedTitle: "Yours.",
+  slicedSubtitle: "The first slice is always hers.",
 };
 
-/**
- * Nineteen flames, hand-placed over the cake painted in
- * chapter-1-parlor.jpg (x/y are % of the full frame).
- */
-export const flamePositions: Array<{ x: number; y: number }> = [
-  { x: 51.2, y: 30.8 },
-  { x: 52.6, y: 30.2 },
-  { x: 54.0, y: 30.6 },
-  { x: 55.4, y: 30.0 },
-  { x: 56.8, y: 30.6 },
-  { x: 58.2, y: 30.1 },
-  { x: 59.6, y: 30.7 },
-  { x: 61.0, y: 30.3 },
-  { x: 62.4, y: 31.0 },
-  { x: 63.8, y: 31.6 },
-  { x: 52.4, y: 34.2 },
-  { x: 54.4, y: 33.9 },
-  { x: 56.4, y: 34.4 },
-  { x: 58.4, y: 34.0 },
-  { x: 60.4, y: 34.5 },
-  { x: 62.2, y: 34.6 },
-  { x: 53.6, y: 37.6 },
-  { x: 56.6, y: 38.0 },
-  { x: 59.6, y: 37.7 },
-];
-
-/** Where the knife travels, as % of the full frame. */
-export const cakeBand = { left: 43, width: 27, top: 40, height: 18 };
+export const candleCount = 19;
 
 /* ---------------- Chapter II — Sweet Chaos ---------------- */
 
 export const chaos = {
   kicker: "Chapter II · Sweet Chaos",
   title: "Feed Me. No — Feed YOU.",
-  subtitle: "First bite is yours. Second one lands on your face.",
-  panels: [
-    {
-      src: "/art/chapter-2-feed.jpg",
-      alt: "Candlelit gothic room — Kartik gently feeding Venla a bite of dark chocolate cake",
-      caption: "the first bite — offered gently",
-    },
-    {
-      src: "/art/chapter-2-smear.jpg",
-      alt: "Candlelit gothic room — Venla laughing while smearing cake cream on Kartik's cheek",
-      caption: "the payback — deserved",
-    },
-  ],
+  feedHer: "Drag the fork to her lips.",
+  nom: "she takes the bite",
+  feedYou: "Now she's feeding you. Open up.",
+  smear: "right on the lens.",
+  doneTitle: "Perfectly Messy",
+  doneSubtitle: "This is how it should be.",
   continueLabel: ["Walk", "It Off"] as const,
 };
 
@@ -101,8 +70,7 @@ export const hall = {
   kicker: "Chapter III · The Hall of Us",
   title: "Every Frame Is A Memory",
   subtitle: "Walk slowly. These walls remember us.",
-  beginLabel: ["Begin", "The Walk"] as const,
-  hint: "hold anywhere to walk · release to pause",
+  hint: "hold anywhere to walk · or use W / A / S / D",
   nearEnd: "The door is listening.",
 };
 
@@ -154,6 +122,7 @@ export const finale = {
   kicker: "Epilogue",
   title: "Forever Starts Tonight",
   dedication: "Happy 19th, Venla. Stay by my side.",
+  letterButton: ["Open", "The Letter"] as const,
   letterTitle: "For Venla",
   letter: `Some nights are just nights.
 

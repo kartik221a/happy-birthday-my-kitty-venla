@@ -25,7 +25,7 @@ export function Medallion({
       type="button"
       onClick={onClick}
       aria-label={ariaLabel ?? label.join(" ")}
-      className={`wax-seal relative flex items-center justify-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-4 focus-visible:ring-offset-midnight ${
+      className={`wax-seal pointer-events-auto relative flex items-center justify-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-4 focus-visible:ring-offset-midnight ${
         small ? "h-16 w-16" : "h-24 w-24 sm:h-28 sm:w-28"
       } ${pulse ? "wax-seal-pulse" : ""}`}
     >
