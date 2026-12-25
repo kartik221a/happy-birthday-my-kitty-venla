@@ -2,38 +2,49 @@
 
 A candlelit, gothic little night built for one person, by Kartik.
 
-The visual design and every illustration were generated with **Google Stitch**
-(project: *"A Night for Venla"*) and then downloaded into `public/art/` — the
-site ships its own art, it never hot-links to Google, nothing expires.
+One continuous real-time 3D night (three.js): the camera walks the same world
+from the iron gate to the aurora cliff, teleported between six hand-lit sets
+under black fades. Every model and texture is stored locally under `public/`
+(CC0 sources, see `public/models/CREDITS.md`) — nothing hot-links, nothing expires.
 
 ## The night, chapter by chapter
 
 1. **The Gate** — a moonlit wrought-iron gate. *Step Inside* (wax-seal medallion).
-2. **Nineteen Candles** — a gothic parlor and a dark chocolate cake. Touch each
-   of the 19 flames (progress dots fill in; a blow-all medallion is the
-   fallback), then drag the knife across the cake for the first slice.
-3. **Sweet Chaos** — two gold-framed anime panels: the gentle first bite, and
-   the cream-on-your-face payback.
-4. **The Hall of Us** — a 3D gothic palace walk (three.js). Hold anywhere to
-   walk; framed pictures on the walls carry messages; it ends at a glowing door.
-5. **The Question** — *"Will you be my girlfriend?"* in gold script. A glowing
-   YES medallion, and a tiny shy "no" that teleports away the instant it is
-   reached for — forever.
-6. **Epilogue** — aurora over a frozen Finnish lake, real snowfall, the letter,
-   and *Forever Starts Tonight*.
+2. **Nineteen Candles** — a gothic parlor and the cake. Touch each of the 19
+   flames — or blow them out for real through the microphone (medallion
+   fallback) — then one tap runs the knife for the first slice.
+3. **Sweet Chaos** — feed her a bite (tap), she feeds you back, cream ends up
+   everywhere. *Perfectly Messy.*
+4. **The Hall of Us** — WASD / hold-anywhere walk down a gothic corridor.
+5. **The Question** — *"Will you be my girlfriend?"* A glowing YES, and a tiny
+   shy "no" that teleports away the instant it is reached for.
+6. **Epilogue** — aurora over a frozen lake, snowfall, the letter.
+
+## Loading speed
+
+The whole 3D payload is compressed for fast first paint: geometry uses
+**Meshopt**, textures are **WebP**, the environment is a 1k HDRI, and the
+loader fetches in 6 parallel lanes with byte-accurate progress, per-item
+timeouts and graceful fallbacks — a slow network shows a live progress bar
+(and a "still weaving" hint) instead of a stuck veil, and if a critical asset
+truly fails you get a retry card, never a silent hang. Optional assets
+degrade to placeholders so the night always starts.
+
+`?speed=2` … `?speed=8` doubles the night's pace (also relaxes the per-frame
+dt cap) — handy on very slow devices and for automated walkthroughs.
 
 ## Personalizing
 
-Everything personal lives in **`src/content/content.ts`** (texts, panel/frames
-sources, track list). Art swaps and photo swaps are documented in
+Everything personal lives in **`src/content/content.ts`** (texts, photo
+sources, proposal question). Art swaps and photo swaps are documented in
 [`public/art/README.md`](public/art/README.md) and
 [`public/photos/README.md`](public/photos/README.md); music slots in
-[`public/audio/README.md`](public/audio/README.md). Missing assets always fall
-back gracefully — built-in art and a generative Web Audio score.
+[`public/audio/README.md`](public/audio/README.md) — drop in the MP3s with
+those exact filenames and the generative score steps aside automatically.
 
 ## Stack & commands
 
-- Next.js 16 + TypeScript + Tailwind CSS v4; three.js for the hallway walk;
+- Next.js 16 + TypeScript + Tailwind CSS v4 + three.js (EffectComposer bloom);
   next/font for Playfair Display, Cormorant Garamond, Cinzel, Great Vibes, Inter.
 - `npm install` / `npm run dev` / `npm run build` / `npm run lint`
 - Deploys automatically from `main` via Vercel.
