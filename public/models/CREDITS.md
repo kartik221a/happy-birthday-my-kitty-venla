@@ -38,8 +38,10 @@ We still credit them with love.
   also mirrored at https://github.com/madjin/vrm-samples)
 - `characters/kartik.glb` — "HairSample_Male" VRoid CC0 sample avatar,
   hoodie recolored charcoal (Source as above, CC0)
-- Both re-optimized locally: textures resized and re-encoded as WebP;
-  geometry, skins, blendshapes and the VRM extension are untouched.
+- Both re-optimized locally: textures resized and re-encoded as WebP.
+- venla.glb additionally modified: hair & eyebrows recolored black,
+  the sample avatar's elf ears flattened away (vertex remap), so she reads
+  as a proper goth girl. Skeletons, skins, blendshapes and materials kept.
 
 ## Textures — Poly Haven (https://polyhaven.com), CC0
 
