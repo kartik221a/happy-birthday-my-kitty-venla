@@ -239,7 +239,7 @@ export async function loadAssets(onProgress?: (p: number) => void): Promise<Asse
 
   items.push({
     key: "char-venla",
-    weight: 4.5,
+    weight: 5.0,
     critical: true,
     run: async (onFrac) => {
       const { vrm } = await loadGltf("/models/characters/venla.glb", onFrac);
@@ -249,7 +249,7 @@ export async function loadAssets(onProgress?: (p: number) => void): Promise<Asse
   });
   items.push({
     key: "char-kartik",
-    weight: 3.5,
+    weight: 4.4,
     critical: true,
     run: async (onFrac) => {
       const { vrm } = await loadGltf("/models/characters/kartik.glb", onFrac);

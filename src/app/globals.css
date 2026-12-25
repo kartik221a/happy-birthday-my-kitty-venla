@@ -255,6 +255,108 @@ canvas {
   }
 }
 
+/* ---------- night capsule buttons (the "act now" affordance) ---------- */
+
+.night-btn {
+  min-height: 46px;
+  padding: 0 30px;
+  font-family: var(--font-cinzel), Georgia, serif;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  backdrop-filter: blur(7px);
+  -webkit-backdrop-filter: blur(7px);
+  transition:
+    transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.3s ease,
+    background-color 0.3s ease,
+    color 0.3s ease;
+}
+
+.night-btn-label {
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.1;
+  white-space: nowrap;
+  padding-top: 1px;
+}
+
+.night-btn-primary {
+  color: #f7f2e6;
+  background: linear-gradient(
+    to bottom,
+    rgba(22, 27, 41, 0.72),
+    rgba(9, 12, 20, 0.82)
+  );
+  border: 1px solid rgba(212, 175, 55, 0.55);
+  box-shadow:
+    0 10px 26px rgba(0, 0, 0, 0.55),
+    0 0 0 1px rgba(0, 0, 0, 0.25),
+    inset 0 1px 0 rgba(245, 208, 138, 0.16);
+  text-shadow: 0 1px 8px rgba(4, 6, 12, 0.85);
+}
+
+.night-btn-primary .btn-gem {
+  width: 7px;
+  height: 7px;
+  transform: rotate(45deg);
+  background: var(--gold);
+  box-shadow: 0 0 8px rgba(212, 175, 55, 0.85);
+  flex: none;
+}
+
+.night-btn-primary:hover {
+  transform: translateY(-1.5px);
+  border-color: rgba(245, 208, 138, 0.85);
+  box-shadow:
+    0 14px 32px rgba(0, 0, 0, 0.6),
+    0 0 26px rgba(212, 175, 55, 0.28),
+    inset 0 1px 0 rgba(245, 208, 138, 0.22);
+}
+
+.night-btn-primary:active {
+  transform: translateY(0.5px);
+}
+
+.night-btn-ghost {
+  min-height: 40px;
+  padding: 0 24px;
+  color: rgba(240, 234, 222, 0.82);
+  background: rgba(7, 11, 20, 0.45);
+  border: 1px solid rgba(245, 240, 230, 0.22);
+  text-shadow: 0 1px 8px rgba(4, 6, 12, 0.8);
+}
+
+.night-btn-ghost:hover {
+  color: rgba(247, 242, 230, 0.95);
+  border-color: rgba(212, 175, 55, 0.55);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5);
+}
+
+.night-btn-ghost:active {
+  transform: translateY(0.5px);
+}
+
+.night-btn-pulse {
+  animation: night-breathe 3.2s ease-in-out infinite;
+}
+
+@keyframes night-breathe {
+  0%,
+  100% {
+    box-shadow:
+      0 10px 26px rgba(0, 0, 0, 0.55),
+      0 0 0 1px rgba(0, 0, 0, 0.25),
+      inset 0 1px 0 rgba(245, 208, 138, 0.16);
+  }
+  50% {
+    box-shadow:
+      0 10px 26px rgba(0, 0, 0, 0.55),
+      0 0 30px rgba(212, 175, 55, 0.3),
+      inset 0 1px 0 rgba(245, 208, 138, 0.2);
+  }
+}
+
 /* ---------- candle dots (Stitch: candles.html) ---------- */
 
 .candle-dot {
@@ -588,14 +690,14 @@ canvas {
   cursor: grabbing;
 }
 
-/* soft pool of shadow behind bottom captions so text and seals
+/* soft pool of shadow behind bottom captions so text and buttons
    always read over the 3D scene */
 .caption-scrim {
   background: linear-gradient(
     to top,
-    rgba(5, 8, 14, 0.78) 0%,
-    rgba(5, 8, 14, 0.42) 45%,
-    rgba(5, 8, 14, 0) 100%
+    rgba(4, 7, 13, 0.88) 0%,
+    rgba(4, 7, 13, 0.55) 42%,
+    rgba(4, 7, 13, 0) 100%
   );
   pointer-events: none;
 }
@@ -608,6 +710,7 @@ canvas {
   letter-spacing: 0.3em;
   text-transform: uppercase;
   color: var(--gold);
+  text-shadow: 0 1px 10px rgba(4, 6, 12, 0.9);
 }
 
 .title {
@@ -626,7 +729,10 @@ canvas {
   font-size: 1rem;
   font-style: italic;
   letter-spacing: 0.03em;
-  color: rgba(220, 213, 201, 0.92);
+  color: rgba(236, 230, 219, 0.96);
+  text-shadow:
+    0 1px 6px rgba(4, 6, 12, 0.95),
+    0 2px 16px rgba(4, 6, 12, 0.75);
 }
 
 @media (min-width: 640px) {
@@ -641,7 +747,8 @@ canvas {
   font-size: 10.5px;
   letter-spacing: 0.24em;
   text-transform: uppercase;
-  color: rgba(245, 208, 138, 0.9);
+  color: rgba(243, 214, 148, 0.95);
+  text-shadow: 0 1px 8px rgba(4, 6, 12, 0.95);
 }
 
 /* cream hitting the camera lens in Sweet Chaos */

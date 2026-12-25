@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { NightCanvas } from "./NightCanvas";
-import { Medallion } from "./Medallion";
+import { NightButton } from "./NightButton";
 import { bus } from "@/lib/bus";
 import { audio } from "@/lib/audio";
 import type { TrackId } from "@/content/content";
@@ -99,9 +99,6 @@ export function Experience() {
     return () => offs.forEach((off) => off());
   }, []);
 
-  /* mic stop lives on a ref so goTo can call it safely */
-  const stopMicRef = useRef<() => void>(() => {});
-
   /* ---------- chapter transitions ---------- */
   const goTo = useCallback((next: number) => {
     if (transitionRef.current) return;
@@ -124,7 +121,6 @@ export function Experience() {
       } else if (clamped === 5) {
         setLetterOpen(false);
       }
-      stopMicRef.current();
       setChapter(clamped);
       window.setTimeout(() => {
         setFading(false);
@@ -159,65 +155,6 @@ export function Experience() {
   const toggleMute = useCallback(() => {
     setMuted(audio.toggleMute());
   }, []);
-
-  /* ---------- real blowing ---------- */
-  const [micOn, setMicOn] = useState(false);
-  const micCleanupRef = useRef<Array<() => void>>([]);
-  const stopMic = useCallback(() => {
-    micCleanupRef.current.forEach((fn) => fn());
-    micCleanupRef.current = [];
-    setMicOn(false);
-  }, []);
-  useEffect(() => {
-    stopMicRef.current = stopMic;
-  }, [stopMic]);
-
-  const toggleMic = useCallback(async () => {
-    if (micOn) {
-      stopMic();
-      return;
-    }
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const AudioCtx =
-        window.AudioContext ??
-        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      const ctx = new AudioCtx();
-      const source = ctx.createMediaStreamSource(stream);
-      const analyser = ctx.createAnalyser();
-      analyser.fftSize = 512;
-      source.connect(analyser);
-      const data = new Uint8Array(analyser.fftSize);
-      let raf = 0;
-      const tick = () => {
-        analyser.getByteTimeDomainData(data);
-        let sum = 0;
-        for (let i = 0; i < data.length; i += 1) {
-          const v = (data[i] - 128) / 128;
-          sum += v * v;
-        }
-        engineRef.current?.micVolume(Math.sqrt(sum / data.length) * 3.2);
-        raf = requestAnimationFrame(tick);
-      };
-      raf = requestAnimationFrame(tick);
-      const stop = () => {
-        cancelAnimationFrame(raf);
-        stream.getTracks().forEach((t) => t.stop());
-        void ctx.close();
-      };
-      micCleanupRef.current.push(stop);
-      setMicOn(true);
-    } catch {
-      setMicOn(false);
-    }
-  }, [micOn, stopMic]);
-
-  useEffect(
-    () => () => {
-      micCleanupRef.current.forEach((fn) => fn());
-    },
-    [],
-  );
 
   /* ---------- the shy no ---------- */
   const dodgeNo = useCallback(() => {
@@ -268,9 +205,10 @@ export function Experience() {
               <button
                 type="button"
                 onClick={retryLoad}
-                className="medallion-btn rounded-full px-10 py-3.5 font-display text-sm uppercase tracking-[0.3em] text-[#2a1d06]"
+                className="night-btn night-btn-primary"
               >
-                Try Again
+                <span aria-hidden className="btn-gem" />
+                <span className="night-btn-label">Try Again</span>
               </button>
             </>
           ) : (
@@ -306,7 +244,7 @@ export function Experience() {
               <h1 className="title text-glow">{experience.title}</h1>
               <p className="whisper">{experience.whisper}</p>
               <p className="micro-hint">{experience.soundHint}</p>
-              <Medallion label={experience.enter} onClick={start} ariaLabel="Step inside" pulse />
+              <NightButton label={experience.enter} onClick={start} ariaLabel="Step inside" pulse />
             </ChapterCaption>
           ) : null}
 
@@ -326,23 +264,13 @@ export function Experience() {
                     ))}
                   </div>
                   <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-4">
-                    <Medallion
-                      label={candles.micLabel}
-                      onClick={() => void toggleMic()}
-                      ariaLabel="Blow for real with the microphone"
-                      small
-                      pulse={micOn}
-                      variant="ghost"
-                    />
-                    <Medallion
+                    <NightButton
                       label={candles.blowLabel}
                       onClick={() => engineRef.current?.blowCandles()}
                       ariaLabel="Blow all the candles out"
+                      pulse
                     />
                   </div>
-                  {micOn ? (
-                    <p className="micro-hint hint-pulse">{candles.micHint}</p>
-                  ) : null}
                 </>
               ) : cutPhase === "cut" ? (
                 <>
@@ -350,7 +278,7 @@ export function Experience() {
                   <h1 className="title drop-dark">{candles.cutTitle}</h1>
                   <p className="whisper">{candles.cutSubtitle}</p>
                   <div className="pointer-events-auto">
-                    <Medallion
+                    <NightButton
                       label={candles.cutLabel}
                       onClick={() => engineRef.current?.cutCake()}
                       ariaLabel="Cut the first slice"
@@ -382,7 +310,7 @@ export function Experience() {
               </p>
               {chaosStep === "done" ? (
                 <div className="pointer-events-auto">
-                  <Medallion
+                  <NightButton
                     label={chaos.continueLabel}
                     onClick={() => goTo(3)}
                     ariaLabel="Walk it off — continue"
@@ -393,7 +321,7 @@ export function Experience() {
                 <>
                   {chaosStep === "feed-her" ? (
                     <div className="pointer-events-auto">
-                      <Medallion
+                      <NightButton
                         label={chaos.feedLabel}
                         onClick={() => engineRef.current?.feedHer()}
                         ariaLabel="Offer her a bite of cake"
@@ -434,14 +362,15 @@ export function Experience() {
                       <button
                         type="button"
                         onClick={sayYes}
-                        className="medallion-btn rounded-full px-12 py-4 font-display text-base uppercase tracking-[0.3em] text-[#2a1d06] sm:text-lg"
+                        className="night-btn night-btn-primary !min-h-[54px]"
                       >
-                        {proposal.yes}
+                        <span aria-hidden className="btn-gem" />
+                        <span className="night-btn-label !text-[15px]">{proposal.yes}</span>
                       </button>
                       <button
                         type="button"
                         onClick={dodgeNo}
-                        className="rounded-full border border-ivory/20 bg-midnight/40 px-5 py-2.5 font-sans text-xs lowercase tracking-[0.22em] text-ivory/55 backdrop-blur-sm transition-all duration-300 hover:border-ivory/40 hover:text-ivory/75"
+                        className="rounded-full border border-ivory/20 bg-midnight/45 px-5 py-2.5 font-sans text-xs lowercase tracking-[0.22em] text-ivory/65 backdrop-blur-sm transition-all duration-300 hover:border-ivory/40 hover:text-ivory/85"
                         style={{ transform: `translate(${noPos.x}px, ${noPos.y}px)` }}
                       >
                         {noTaunt ?? proposal.no}
@@ -453,7 +382,7 @@ export function Experience() {
                     <h1 className="font-serif mb-4 text-4xl font-normal tracking-wide text-ivory text-glow sm:text-5xl">
                       {proposal.afterYes}
                     </h1>
-                    <Medallion
+                    <NightButton
                       label={proposal.continueLabel}
                       onClick={() => goTo(5)}
                       ariaLabel="To the epilogue"
@@ -472,7 +401,7 @@ export function Experience() {
               <p className="whisper">{finale.dedication}</p>
               {!letterOpen ? (
                 <div className="pointer-events-auto">
-                  <Medallion
+                  <NightButton
                     label={finale.letterButton}
                     onClick={() => setLetterOpen(true)}
                     ariaLabel="Open the letter"

@@ -31,11 +31,15 @@ We still credit them with love.
 | `oil-lamp/` | vintage_oil_lamp |
 | `dead-tree/` | dead_tree_trunk |
 
-## Characters — VRoid Studio CC0 avatars (via OpenGameArt), CC0
+## Characters — VRoid Studio CC0 avatars (via OpenGameArt / vrm-samples), CC0
 
-- `characters/venla.vrm` — "Sakurada Fumiriya" VRoid sample avatar
-- `characters/kartik.vrm` — "Base Male" VRoid sample avatar
-- Source: https://opengameart.org/content/vroid-studio-cc0-models (CC0)
+- `characters/venla.glb` — "AvatarSample_D_Darkness" VRoid CC0 sample avatar
+  (Source: https://opengameart.org/content/vroid-studio-cc0-models, CC0;
+  also mirrored at https://github.com/madjin/vrm-samples)
+- `characters/kartik.glb` — "HairSample_Male" VRoid CC0 sample avatar,
+  hoodie recolored charcoal (Source as above, CC0)
+- Both re-optimized locally: textures resized and re-encoded as WebP;
+  geometry, skins, blendshapes and the VRM extension are untouched.
 
 ## Textures — Poly Haven (https://polyhaven.com), CC0
 

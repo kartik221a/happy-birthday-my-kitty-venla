@@ -14,13 +14,13 @@
  */
 
 /** bumped with every asset/build change so Vercel can never serve stale chunks */
-export const nightBuild = "v3-fastload-2";
+export const nightBuild = "v4-newnight-1";
 
 export const experience = {
   kicker: "For Venla · January 1st",
   title: "A Night Made For You",
   whisper: "Some nights happen once. This one was built for you.",
-  enter: ["Step", "Inside"] as const,
+  enter: "Step Inside",
   loading: "building your night",
   soundHint: "best with sound on",
 };
@@ -39,16 +39,14 @@ export const railLabels = [
 export const candles = {
   kicker: "Chapter I · Make a Wish",
   title: "Nineteen Candles",
-  subtitle: "Touch each flame, one by one — or blow for real.",
-  micLabel: ["Blow", "For Real"] as const,
-  micHint: "allow the microphone and puff at your screen",
-  blowLabel: ["Blow", "Them", "Out"] as const,
+  subtitle: "Touch each flame, one by one — they'll go dark where you touch.",
+  blowLabel: "Blow Them Out",
   afterWish: "The room holds its breath.",
   cutKicker: "Chapter I · Cut the Cake",
   cutTitle: "The First Slice",
   cutSubtitle: "One tap on the cake — the knife knows the rest.",
   cutHint: "tap the cake to cut her first slice",
-  cutLabel: ["Cut", "The Cake"] as const,
+  cutLabel: "Cut The Cake",
   slicedTitle: "Yours.",
   slicedSubtitle: "The first slice is always hers.",
 };
@@ -64,10 +62,10 @@ export const chaos = {
   nom: "she takes the bite",
   feedYou: "Now she's feeding you. Open up.",
   smear: "right on the lens.",
-  feedLabel: ["Offer", "The Bite"] as const,
+  feedLabel: "Offer The Bite",
   doneTitle: "Perfectly Messy",
   doneSubtitle: "This is how it should be.",
-  continueLabel: ["Walk", "It Off"] as const,
+  continueLabel: "Walk It Off",
 };
 
 /* ---------------- Chapter III — The Hall of Us ---------------- */
@@ -119,7 +117,7 @@ export const proposal = {
     "just say yes, kitty.",
   ],
   afterYes: "You just made every chapter worth it.",
-  continueLabel: ["To The", "Epilogue"] as const,
+  continueLabel: "To The Epilogue",
 };
 
 /* ---------------- Epilogue ---------------- */
@@ -128,7 +126,7 @@ export const finale = {
   kicker: "Epilogue",
   title: "Forever Starts Tonight",
   dedication: "Happy 19th, Venla. Stay by my side.",
-  letterButton: ["Open", "The Letter"] as const,
+  letterButton: "Open The Letter",
   letterTitle: "For Venla",
   letter: `Some nights are just nights.
 
