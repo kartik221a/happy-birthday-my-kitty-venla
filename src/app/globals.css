@@ -217,6 +217,44 @@ canvas {
   }
 }
 
+/* ---------- ghost seal (secondary actions) ---------- */
+
+.ghost-seal {
+  box-shadow:
+    0 6px 18px rgba(0, 0, 0, 0.45),
+    inset 0 0 10px rgba(212, 175, 55, 0.08);
+}
+
+.ghost-seal:hover {
+  box-shadow:
+    0 8px 24px rgba(0, 0, 0, 0.55),
+    0 0 22px rgba(212, 175, 55, 0.25),
+    inset 0 0 12px rgba(212, 175, 55, 0.14);
+}
+
+.ghost-seal:active {
+  transform: scale(0.96);
+}
+
+.ghost-seal-pulse {
+  animation: ghost-breathe 2.6s ease-in-out infinite;
+}
+
+@keyframes ghost-breathe {
+  0%,
+  100% {
+    box-shadow:
+      0 6px 18px rgba(0, 0, 0, 0.45),
+      inset 0 0 10px rgba(212, 175, 55, 0.08);
+  }
+  50% {
+    box-shadow:
+      0 6px 18px rgba(0, 0, 0, 0.45),
+      0 0 26px rgba(212, 175, 55, 0.4),
+      inset 0 0 14px rgba(212, 175, 55, 0.2);
+  }
+}
+
 /* ---------- candle dots (Stitch: candles.html) ---------- */
 
 .candle-dot {
@@ -550,9 +588,21 @@ canvas {
   cursor: grabbing;
 }
 
+/* soft pool of shadow behind bottom captions so text and seals
+   always read over the 3D scene */
+.caption-scrim {
+  background: linear-gradient(
+    to top,
+    rgba(5, 8, 14, 0.78) 0%,
+    rgba(5, 8, 14, 0.42) 45%,
+    rgba(5, 8, 14, 0) 100%
+  );
+  pointer-events: none;
+}
+
 .kicker {
   font-family: var(--font-inter), system-ui, sans-serif;
-  margin-bottom: 0.7rem;
+  margin-bottom: 0.65rem;
   font-size: 11px;
   font-weight: 500;
   letter-spacing: 0.3em;
@@ -562,17 +612,18 @@ canvas {
 
 .title {
   font-family: var(--font-playfair), Georgia, serif;
-  margin-bottom: 0.7rem;
-  font-size: clamp(2rem, 5vw, 3.4rem);
+  margin-bottom: 0.65rem;
+  font-size: clamp(1.9rem, 4.6vw, 3.2rem);
   font-weight: 400;
   letter-spacing: -0.01em;
+  line-height: 1.12;
   color: #f7f3eb;
 }
 
 .whisper {
   font-family: var(--font-cormorant), Georgia, serif;
-  margin-bottom: 1.4rem;
-  font-size: 0.95rem;
+  margin-bottom: 1.2rem;
+  font-size: 1rem;
   font-style: italic;
   letter-spacing: 0.03em;
   color: rgba(220, 213, 201, 0.92);
@@ -580,15 +631,15 @@ canvas {
 
 @media (min-width: 640px) {
   .whisper {
-    font-size: 1.05rem;
+    font-size: 1.08rem;
   }
 }
 
 .micro-hint {
   font-family: var(--font-inter), system-ui, sans-serif;
   margin-top: 0.9rem;
-  font-size: 10px;
-  letter-spacing: 0.3em;
+  font-size: 10.5px;
+  letter-spacing: 0.24em;
   text-transform: uppercase;
   color: rgba(245, 208, 138, 0.9);
 }

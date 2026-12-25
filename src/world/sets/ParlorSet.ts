@@ -1,9 +1,9 @@
 /**
  * Chapter 1 — Nineteen Candles + The First Slice.
  * A real 3D cake on a round table: touch each flame (or blow for real
- * with the mic), then drag the knife across and serve the first slice.
- * The cake is split into four real quarter pieces via clipping planes —
- * the slice that lands on the plate is actual cake geometry.
+ * with the mic), then tap the cake — the knife sweeps across and serves
+ * the first slice. The cake is split into four real quarter pieces via
+ * clipping planes — the slice that lands on the plate is actual geometry.
  */
 import * as THREE from "three";
 import { SmokeWisps, Sparkles } from "../fx";
@@ -17,7 +17,7 @@ const CAKE_POS = new THREE.Vector3(0.32, 0, -1.05);
 /** world offset of the parlor room */
 const ROOM = new THREE.Vector3(200, 0, 0);
 
-type Phase = "candles" | "breath" | "cut" | "slicing" | "sliced";
+type Phase = "candles" | "breath" | "cut" | "cutting" | "slicing" | "sliced";
 
 export class ParlorSet implements SceneSet {
   group = new THREE.Group();
@@ -51,14 +51,13 @@ export class ParlorSet implements SceneSet {
   private micEnergy = 0;
   private micArmed = false;
   private micCooldown = 0;
-  private knifePlaced = false;
+  private cutT = 0;
+  /** room-space y of the cake's top surface (computed from the real model) */
+  private cakeTopY = 0.8;
+  /** visible radius of the placed cake, in room units */
+  private cakeWorldR = 0.22;
   private beatTimer = 0;
   private sliceT = -1;
-  private knifeX = 0;
-  private knifeDrag = false;
-  private dragMin = 0;
-  private dragMax = 0;
-  private knifeGroupLocal = new THREE.Vector3();
   private flameSeed = mulberry32(1201);
   private flameTextures: THREE.CanvasTexture[] = [];
 
@@ -73,8 +72,9 @@ export class ParlorSet implements SceneSet {
     this.sparkled1 = false;
     this.sparkled2 = false;
     this.sparkled3 = false;
-    this.knifePlaced = false;
+    this.cutT = 0;
     this.knife.visible = false;
+    this.knife.rotation.set(0, 0, 0);
     this.cutLine.scale.x = 0;
     this.cutLine.visible = false;
     this.flameMeshes.forEach((f) => {
@@ -89,7 +89,6 @@ export class ParlorSet implements SceneSet {
 
   exit(ctx: SetContext): void {
     void ctx;
-    this.knifeDrag = false;
   }
 
   /* ---------------- interactions ---------------- */
@@ -106,28 +105,22 @@ export class ParlorSet implements SceneSet {
       return;
     }
     if (this.phase === "cut") {
-      this.knifeDrag = true;
-      this.dragMin = this.knifeX;
-      this.dragMax = this.knifeX;
-      this.updateKnifeFromPointer(ctx);
+      /* one tap anywhere on/near the cake cuts it — no dragging */
+      const tapped = hits.some(
+        (h) => h.object.userData.isCakeTap === true || this.isCakePiece(h.object),
+      );
+      if (tapped) this.cutNow(ctx);
     }
   }
 
-  onPointerMove(ctx: SetContext): void {
-    if (this.phase === "cut" && this.knifeDrag) {
-      this.updateKnifeFromPointer(ctx);
-    }
-  }
-
-  onPointerUp(ctx: SetContext): void {
+  /** engine/medallion fallback so the ceremony can never get stuck */
+  cutNow(ctx: SetContext): void {
+    if (this.phase !== "cut") return;
+    this.phase = "cutting";
+    this.cutT = 0;
+    this.cutLine.visible = true;
+    this.cutLine.scale.x = 0;
     void ctx;
-    if (this.phase === "cut" && this.knifeDrag) {
-      this.knifeDrag = false;
-      const coverage = (this.dragMax - this.dragMin) / (this.cakeRadius * 2 * 0.92);
-      if (coverage >= 0.9) {
-        this.beginSlicing();
-      }
-    }
   }
 
   blowAll(ctx: SetContext): void {
@@ -168,7 +161,11 @@ export class ParlorSet implements SceneSet {
     this.out[index] = true;
     const flame = this.flameMeshes[index];
     flame.visible = false;
-    this.smoke.emit(flame.getWorldPosition(new THREE.Vector3()), 3, this.flameSeed);
+    this.smoke.emit(
+      this.group.worldToLocal(flame.getWorldPosition(new THREE.Vector3())),
+      3,
+      this.flameSeed,
+    );
     const lit = this.out.filter((o) => !o).length;
     bus.emit("candles:progress", { out: TOTAL_CANDLES - lit, total: TOTAL_CANDLES });
     this.setRoomMood(lit / TOTAL_CANDLES);
@@ -194,27 +191,6 @@ export class ParlorSet implements SceneSet {
     });
   }
 
-  private updateKnifeFromPointer(ctx: SetContext): void {
-    const ndcX = ctx.pointer.ndc.x;
-    /* map screen x to across-cake range */
-    const span = this.cakeRadius * 1.18;
-    const x = THREE.MathUtils.clamp((ndcX + 0.62) / 1.24, 0, 1) * 2 - 1;
-    this.knifeX = x * span;
-    this.dragMin = Math.min(this.dragMin, this.knifeX);
-    this.dragMax = Math.max(this.dragMax, this.knifeX);
-    /* cut line follows max progress */
-    const progress = (this.dragMax - Math.min(this.dragMin, -span * 0.92)) / (2 * span * 0.92);
-    this.cutLine.scale.x = THREE.MathUtils.clamp(progress, 0, 1);
-  }
-
-  private beginSlicing(): void {
-    if (this.phase !== "cut") return;
-    this.phase = "slicing";
-    this.sliceT = 0;
-    this.cutLine.visible = false;
-    this.knife.visible = false;
-  }
-
   update(ctx: SetContext, t: number, dt: number): void {
     this.smoke.update(dt, t);
     this.sparkles.update(dt);
@@ -230,60 +206,80 @@ export class ParlorSet implements SceneSet {
         this.phase = "cut";
         bus.emit("cake:phase", { phase: "cut" });
         ctx.flyTo(
-          new THREE.Vector3(ROOM.x + CAKE_POS.x, 1.02, CAKE_POS.z + 0.72),
-          new THREE.Vector3(ROOM.x + CAKE_POS.x, 0.94, CAKE_POS.z),
+          new THREE.Vector3(ROOM.x + CAKE_POS.x, 1.06, CAKE_POS.z + 0.78),
+          new THREE.Vector3(ROOM.x + CAKE_POS.x, 0.86, CAKE_POS.z),
           2.2,
         );
         this.knife.visible = true;
-        this.cutLine.visible = true;
       }
       return;
     }
 
+    /* waiting for the tap — knife hovers over the cake, gently swaying */
     if (this.phase === "cut") {
-      /* knife hovers above the cake, follows pointer with easing */
-      if (!this.knifePlaced) {
-        this.knifeGroupLocal.set(
-          CAKE_POS.x - this.cakeRadius * 1.05,
-          this.cakeCenter.y + this.cakeHeight * 0.62,
-          CAKE_POS.z + this.cakeRadius * 0.55,
-        );
-        this.knifePlaced = true;
-      }
-      const target = new THREE.Vector3(
-        CAKE_POS.x + this.knifeX,
-        this.cakeCenter.y + this.cakeHeight * 0.62 + Math.sin(t * 2.2) * 0.008,
-        CAKE_POS.z + this.cakeRadius * 0.55,
+      const hoverY = this.cakeTopY + 0.17;
+      this.knife.position.set(
+        CAKE_POS.x - this.cakeWorldR * 0.25,
+        hoverY + Math.sin(t * 2.1) * 0.012,
+        CAKE_POS.z + this.cakeWorldR * 0.62,
       );
-      this.knifeGroupLocal.lerp(target, Math.min(1, dt * 7));
-      this.knife.position.copy(this.knifeGroupLocal);
-      this.knife.rotation.z = THREE.MathUtils.lerp(this.knife.rotation.z, -0.5, dt * 6);
-      this.knife.rotation.x = -0.28;
-      /* gentle camera parallax so the room feels alive */
-      ctx.camera.position.y = 1.02 + Math.sin(t * 0.5) * 0.012;
-      ctx.camera.lookAt(ROOM.x + CAKE_POS.x, 0.94, CAKE_POS.z);
+      this.knife.rotation.z = THREE.MathUtils.lerp(this.knife.rotation.z, -0.34, dt * 5);
+      this.knife.rotation.x = -0.3;
+      if (!ctx.flyToActive()) {
+        /* gentle camera parallax so the room feels alive */
+        ctx.camera.position.y = 1.06 + Math.sin(t * 0.5) * 0.012;
+        ctx.camera.lookAt(ROOM.x + CAKE_POS.x, 0.86, CAKE_POS.z);
+      }
+    }
+
+    /* the tap happened — the knife sweeps across on its own */
+    if (this.phase === "cutting") {
+      this.cutT += dt;
+      const D = 0.85;
+      const k = Math.min(1, this.cutT / D);
+      const e = easeInOut(k);
+      const span = this.cakeWorldR * 1.18;
+      this.knife.position.x = CAKE_POS.x - span + 2 * span * e;
+      this.knife.position.y = this.cakeTopY + 0.17 - Math.sin(e * Math.PI) * 0.14;
+      this.knife.position.z = CAKE_POS.z + this.cakeWorldR * 0.62;
+      this.knife.rotation.z = THREE.MathUtils.lerp(-0.34, -0.12, e);
+      this.knife.rotation.x = -0.3 + Math.sin(e * Math.PI) * 0.34;
+      this.cutLine.scale.x = e;
+      if (!ctx.flyToActive()) {
+        ctx.camera.position.y = 1.06 + Math.sin(t * 0.5) * 0.012;
+        ctx.camera.lookAt(ROOM.x + CAKE_POS.x, 0.86, CAKE_POS.z);
+      }
+      if (this.cutT >= D) {
+        this.phase = "slicing";
+        this.sliceT = 0;
+        this.knife.visible = false;
+        this.cutLine.visible = false;
+        this.sparkles.emit(
+          this.group.worldToLocal(this.cakeCenterWorld().add(new THREE.Vector3(0, 0.06, 0))),
+          30,
+          this.flameSeed,
+        );
+        this.sparkled1 = true;
+        ctx.chime("soft");
+      }
     }
 
     if (this.phase === "slicing") {
       this.sliceT += dt;
       const T = this.sliceT;
       const q = this.quarters;
-      if (T < 0.55) {
+      if (T < 0.45) {
         /* first cut — halves part with a breath */
-        const k = easeOut(T / 0.55);
+        const k = easeOut(T / 0.45);
         for (let i = 0; i < 4; i += 1) {
           const sx = i % 2 === 0 ? 1 : -1;
-          q[i].position.x = this.quarterHome[i].x + sx * 0.012 * k;
+          q[i].position.x = this.quarterHome[i].x + sx * 0.014 * k;
         }
-        if (T > 0.08 && !this.sparkled1) {
-          this.sparkles.emit(this.cakeCenterWorld().add(new THREE.Vector3(0, 0.08, 0)), 30, this.flameSeed);
-          this.sparkled1 = true;
-        }
-      } else if (T < 1.15) {
+      } else if (T < 0.95) {
         /* pause beat */
-      } else if (T < 2.5) {
+      } else if (T < 2.2) {
         /* the slice rises and glides to the plate */
-        const k = easeInOut((T - 1.15) / 1.35);
+        const k = easeInOut((T - 0.95) / 1.25);
         const slice = q[1];
         const home = this.quarterHome[1];
         const platePoint = new THREE.Vector3(CAKE_POS.x - 0.4, this.plateTopY + 0.01, CAKE_POS.z + 0.42);
@@ -293,11 +289,15 @@ export class ParlorSet implements SceneSet {
         slice.position.y = home.y + (targetLocal.y - home.y) * k + Math.sin(k * Math.PI) * 0.32;
         slice.rotation.z = Math.sin(k * Math.PI) * -0.16;
         slice.rotation.x = Math.sin(k * Math.PI) * 0.1;
-        if (T > 1.25 && !this.sparkled2) {
-          this.sparkles.emit(slice.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.1, 0)), 26, this.flameSeed);
+        if (T > 1.05 && !this.sparkled2) {
+          this.sparkles.emit(
+            this.group.worldToLocal(slice.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.1, 0))),
+            26,
+            this.flameSeed,
+          );
           this.sparkled2 = true;
         }
-        if (T > 2.2 && !this.sparkled3) {
+        if (T > 1.9 && !this.sparkled3) {
           const sparkAt = new THREE.Vector3(CAKE_POS.x - 0.4, this.plateTopY + 0.12, CAKE_POS.z + 0.42);
           this.plateGroup.parent?.localToWorld(sparkAt);
           this.sparkles.emit(this.group.worldToLocal(sparkAt), 22, this.flameSeed);
@@ -306,7 +306,7 @@ export class ParlorSet implements SceneSet {
       } else if (this.phase === "slicing") {
         this.phase = "sliced";
         bus.emit("cake:phase", { phase: "sliced" });
-        window.setTimeout(() => ctx.advance(), 1800);
+        window.setTimeout(() => ctx.advance(), 1600);
       }
     }
   }
@@ -374,8 +374,6 @@ export class ParlorSet implements SceneSet {
     this.cakeRadius = Math.max(cBox.max.x - cBox.min.x, cBox.max.z - cBox.min.z) / 2 * 0.92;
     this.cakeHeight = cBox.max.y - cBox.min.y;
     this.cakeCenter.set((cBox.min.x + cBox.max.x) / 2, (cBox.min.y + cBox.max.y) / 2, (cBox.min.z + cBox.max.z) / 2);
-    const cakeBase = cBox.min.y;
-    void cakeBase;
 
     const clipPlanes: THREE.Plane[][] = [];
     /* clipping planes live in WORLD space — derive them from the cake's
@@ -417,6 +415,23 @@ export class ParlorSet implements SceneSet {
       this.quarterHome.push(new THREE.Vector3(0, 0, 0));
       this.cakeGroup.add(q);
     }
+
+    /* real placed dimensions in room space (the group has no y offset,
+       so world y == room y) — the knife and cut line live at this height */
+    this.cakeGroup.updateWorldMatrix(true, true);
+    const placedBox = new THREE.Box3().setFromObject(this.cakeGroup);
+    this.cakeTopY = placedBox.max.y;
+    this.cakeWorldR = Math.max(placedBox.max.x - placedBox.min.x, placedBox.max.z - placedBox.min.z) / 2;
+    const cakeWorldH = placedBox.max.y - placedBox.min.y;
+
+    /* generous invisible tap zone over the whole cake — one tap cuts it */
+    const tapZone = new THREE.Mesh(
+      this.track(new THREE.CylinderGeometry(this.cakeWorldR * 1.5, this.cakeWorldR * 1.5, cakeWorldH + 0.18, 16)),
+      this.track(new THREE.MeshBasicMaterial({ visible: false })),
+    );
+    tapZone.position.set(CAKE_POS.x, tableTop + cakeWorldH / 2 + 0.03, CAKE_POS.z);
+    tapZone.userData.isCakeTap = true;
+    this.group.add(tapZone);
 
     /* crumb-colored inner caps for the cut faces (local, per quarter) */
     const crumbTex = this.makeCrumbTexture();
@@ -497,10 +512,10 @@ export class ParlorSet implements SceneSet {
     this.knife.visible = false;
     this.group.add(this.knife);
 
-    /* the cut guide line */
+    /* the cut guide line — sits just above the real cake top */
     const lineTex = this.makeGlowLineTexture();
     this.cutLine = new THREE.Mesh(
-      this.track(new THREE.PlaneGeometry(this.cakeRadius * 2, 0.012)),
+      this.track(new THREE.PlaneGeometry(this.cakeWorldR * 2.05, 0.014)),
       this.track(
         new THREE.MeshBasicMaterial({
           map: lineTex,
@@ -511,10 +526,20 @@ export class ParlorSet implements SceneSet {
       ),
     );
     this.cutLine.rotation.x = -Math.PI / 2;
-    this.cutLine.position.set(CAKE_POS.x, this.cakeHeight + 0.012, CAKE_POS.z);
+    this.cutLine.position.set(CAKE_POS.x, this.cakeTopY + 0.012, CAKE_POS.z);
     this.cutLine.scale.x = 0;
     this.cutLine.visible = false;
     this.group.add(this.cutLine);
+  }
+
+  /** true when the hit belongs to one of the cake's quarter pieces */
+  private isCakePiece(obj: THREE.Object3D): boolean {
+    let o: THREE.Object3D | null = obj;
+    while (o) {
+      if (o === this.cakeGroup) return true;
+      o = o.parent;
+    }
+    return false;
   }
 
   private reparentCandlesIntoQuarters(parts: THREE.Object3D[][]): void {

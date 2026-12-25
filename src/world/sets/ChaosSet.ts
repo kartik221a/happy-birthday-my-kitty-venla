@@ -1,7 +1,7 @@
 /**
  * Chapter 2 — Sweet Chaos. First-bite feeding game across a small table:
- * you drag the fork to her lips; she bites, giggles, then feeds YOU back
- * — cream ends up on faces (and on the camera lens).
+ * tap her lips and the fork glides over on its own; she bites, giggles,
+ * then feeds YOU back — cream ends up on faces (and on the camera lens).
  */
 import * as THREE from "three";
 import { Hearts } from "../fx";
@@ -44,6 +44,17 @@ export class ChaosSet implements SceneSet {
   private spineNode: THREE.Object3D | null = null;
   private headNode: THREE.Object3D | null = null;
   private headWiggle = 0;
+  private venlaRoot: THREE.Object3D | null = null;
+
+  /** true when the hit belongs to her avatar */
+  private isVenlaPiece(obj: THREE.Object3D): boolean {
+    let o: THREE.Object3D | null = obj;
+    while (o) {
+      if (o === this.venlaRoot) return true;
+      o = o.parent;
+    }
+    return false;
+  }
 
   enter(ctx: SetContext): void {
     this.build(ctx);
@@ -77,39 +88,22 @@ export class ChaosSet implements SceneSet {
     this.fork.visible = false;
   }
 
-  onPointerDown(ctx: SetContext): void {
-    if (this.stage === "feed-her") this.dragging = true;
-    void ctx;
+  onPointerDown(ctx: SetContext, hits: THREE.Intersection[]): void {
+    if (this.stage !== "feed-her") return;
+    /* generous tap: her mouth on screen, or anywhere on her */
+    const m = this.mouth.clone().project(ctx.camera);
+    const dist = Math.hypot(m.x - ctx.pointer.ndc.x, m.y - ctx.pointer.ndc.y);
+    const onHer = hits.some((h) => this.isVenlaPiece(h.object));
+    if (dist < 0.42 || onHer) this.feedNow(ctx);
   }
 
-  onPointerMove(ctx: SetContext): void {
-    if (this.stage === "feed-her" && this.dragging) {
-      this.forkTarget.set(
-        THREE.MathUtils.clamp(ctx.pointer.ndc.x, -0.55, 0.55) * 0.7,
-        THREE.MathUtils.clamp(ctx.pointer.ndc.y, -0.75, 0.35) * 0.5 - 0.12,
-        -0.42,
-      );
-    }
+  /** tap-to-feed entry — also the medallion fallback, can never get stuck */
+  feedNow(ctx: SetContext): void {
+    if (this.stage !== "feed-her") return;
+    this.stage = "bite";
+    this.stageT = 0;
+    ctx.chime("soft");
   }
-
-  onPointerUp(ctx: SetContext): void {
-    void ctx;
-    if (this.stage === "feed-her" && this.dragging) {
-      this.dragging = false;
-      /* is the fork aimed at her mouth? (screen-space test) */
-      const m = this.mouth.clone().project(ctx.camera);
-      const dx = m.x - ctx.pointer.ndc.x;
-      const dy = m.y - ctx.pointer.ndc.y;
-      if (Math.sqrt(dx * dx + dy * dy) < 0.14) {
-        this.stage = "bite";
-        this.stageT = 0;
-      } else {
-        this.forkTarget.copy(this.forkRest);
-      }
-    }
-  }
-
-  private dragging = false;
 
   update(ctx: SetContext, t: number, dt: number): void {
     this.hearts.update(dt, t);
@@ -142,9 +136,9 @@ export class ChaosSet implements SceneSet {
 
     /* fork motion (fork lives in camera space) */
     if (this.stage === "feed-her") {
-      if (!this.dragging) {
-        this.forkTarget.copy(this.forkRest);
-      }
+      /* rests in the corner of the frame, breathing until the tap */
+      this.forkTarget.copy(this.forkRest);
+      this.forkTarget.y += Math.sin(t * 1.8) * 0.014;
       this.fork.position.lerp(this.forkTarget, Math.min(1, dt * 6));
       this.fork.rotation.set(-0.5, 0.15, 0.1 + Math.sin(t * 1.6) * 0.05);
     } else if (this.stage === "bite") {
@@ -159,8 +153,6 @@ export class ChaosSet implements SceneSet {
         if (!this.bitOnce) {
           this.bitOnce = true;
           this.hearts.emit(emitLocal(this.mouth), 5, this.rnd);
-          (window as unknown as { __chaosRound?: number }).__chaosRound = this.round;
-          bus.emit("chaos:round", { round: this.round });
         }
         this.fork.position.y += Math.sin(T * 16) * 0.004;
         if (this.round === 2 && !this.smearedHer) {
@@ -174,6 +166,7 @@ export class ChaosSet implements SceneSet {
         this.round += 1;
         this.stage = this.round >= 4 ? "done" : "feed-you";
         this.stageT = 0;
+        bus.emit("chaos:round", { round: this.round });
       }
     } else if (this.stage === "feed-you") {
       const T = this.stageT;
@@ -206,6 +199,7 @@ export class ChaosSet implements SceneSet {
         this.stage = this.round >= 4 ? "done" : "feed-her";
         this.stageT = 0;
         this.fork.position.copy(this.forkRest);
+        bus.emit("chaos:round", { round: this.round });
       }
     } else if (this.stage === "done") {
       /* the leaning-in moment */
@@ -272,6 +266,7 @@ export class ChaosSet implements SceneSet {
     /* characters */
     const venla = ctx.characters.venla!;
     venla.scene.name = "venla-root";
+    this.venlaRoot = venla.scene;
     prepareVrm(venla);
     poseSitting(venla);
     venla.scene.position.set(VENLA_POS.x, seat - 0.72, VENLA_POS.z);

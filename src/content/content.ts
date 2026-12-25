@@ -43,7 +43,9 @@ export const candles = {
   afterWish: "The room holds its breath.",
   cutKicker: "Chapter I · Cut the Cake",
   cutTitle: "The First Slice",
-  cutSubtitle: "Drag the knife all the way across the cake — slowly, like it matters.",
+  cutSubtitle: "One tap on the cake — the knife knows the rest.",
+  cutHint: "tap the cake to cut her first slice",
+  cutLabel: ["Cut", "The Cake"] as const,
   slicedTitle: "Yours.",
   slicedSubtitle: "The first slice is always hers.",
 };
@@ -55,10 +57,11 @@ export const candleCount = 19;
 export const chaos = {
   kicker: "Chapter II · Sweet Chaos",
   title: "Feed Me. No — Feed YOU.",
-  feedHer: "Drag the fork to her lips.",
+  feedHer: "Tap her lips to offer the first bite.",
   nom: "she takes the bite",
   feedYou: "Now she's feeding you. Open up.",
   smear: "right on the lens.",
+  feedLabel: ["Offer", "The Bite"] as const,
   doneTitle: "Perfectly Messy",
   doneSubtitle: "This is how it should be.",
   continueLabel: ["Walk", "It Off"] as const,

@@ -263,7 +263,7 @@ export function Experience() {
                   <p className="kicker">{candles.kicker}</p>
                   <h1 className="title drop-dark">{candles.title}</h1>
                   <p className="whisper">{candles.subtitle}</p>
-                  <div role="group" aria-label="Candle progress" className="mb-6 flex items-center justify-center gap-2">
+                  <div role="group" aria-label="Candle progress" className="mb-5 flex items-center justify-center gap-2">
                     {Array.from({ length: candleCount }, (_, i) => (
                       <span
                         key={i}
@@ -278,6 +278,7 @@ export function Experience() {
                       ariaLabel="Blow for real with the microphone"
                       small
                       pulse={micOn}
+                      variant="ghost"
                     />
                     <Medallion
                       label={candles.blowLabel}
@@ -294,7 +295,15 @@ export function Experience() {
                   <p className="kicker">{candles.cutKicker}</p>
                   <h1 className="title drop-dark">{candles.cutTitle}</h1>
                   <p className="whisper">{candles.cutSubtitle}</p>
-                  <p className="micro-hint hint-pulse">drag across the cake</p>
+                  <div className="pointer-events-auto">
+                    <Medallion
+                      label={candles.cutLabel}
+                      onClick={() => engineRef.current?.cutCake()}
+                      ariaLabel="Cut the first slice"
+                      pulse
+                    />
+                  </div>
+                  <p className="micro-hint hint-pulse">{candles.cutHint}</p>
                 </>
               ) : (
                 <>
@@ -327,9 +336,21 @@ export function Experience() {
                   />
                 </div>
               ) : (
-                <p className="micro-hint hint-pulse">
-                  {chaosStep === "feed-her" ? chaos.nom : chaos.smear}
-                </p>
+                <>
+                  {chaosStep === "feed-her" ? (
+                    <div className="pointer-events-auto">
+                      <Medallion
+                        label={chaos.feedLabel}
+                        onClick={() => engineRef.current?.feedHer()}
+                        ariaLabel="Offer her a bite of cake"
+                        pulse
+                      />
+                    </div>
+                  ) : null}
+                  <p className="micro-hint hint-pulse">
+                    {chaosStep === "feed-her" ? chaos.nom : chaos.smear}
+                  </p>
+                </>
               )}
             </ChapterCaption>
           ) : null}
@@ -359,14 +380,14 @@ export function Experience() {
                       <button
                         type="button"
                         onClick={sayYes}
-                        className="medallion-btn rounded-full px-10 py-4 font-sans text-lg font-semibold uppercase tracking-[0.22em] text-[#2a1d06]"
+                        className="medallion-btn rounded-full px-12 py-4 font-display text-base uppercase tracking-[0.3em] text-[#2a1d06] sm:text-lg"
                       >
                         {proposal.yes}
                       </button>
                       <button
                         type="button"
                         onClick={dodgeNo}
-                        className="rounded-full border border-ivory/25 px-5 py-3 font-sans text-sm lowercase tracking-widest text-ivory/60 transition-transform"
+                        className="rounded-full border border-ivory/20 bg-midnight/40 px-5 py-2.5 font-sans text-xs lowercase tracking-[0.22em] text-ivory/55 backdrop-blur-sm transition-all duration-300 hover:border-ivory/40 hover:text-ivory/75"
                         style={{ transform: `translate(${noPos.x}px, ${noPos.y}px)` }}
                       >
                         {noTaunt ?? proposal.no}
@@ -494,7 +515,10 @@ function ChapterCaption({ children, top = false }: { children: ReactNode; top?: 
         top ? "top-24 pb-0" : "bottom-0 pb-10 sm:pb-14"
       }`}
     >
-      <div className="fade-up flex max-w-2xl flex-col items-center">{children}</div>
+      {!top ? (
+        <div aria-hidden className="caption-scrim absolute inset-x-0 bottom-0 h-80" />
+      ) : null}
+      <div className="fade-up relative flex max-w-2xl flex-col items-center">{children}</div>
     </div>
   );
 }

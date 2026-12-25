@@ -83,6 +83,10 @@ export interface EngineHandle {
   blowCandles(): void;
   /** candles: progressive extinguish driven by mic volume 0..1 */
   micVolume(v: number): void;
+  /** cake: run the slicing ceremony without a tap (medallion fallback) */
+  cutCake(): void;
+  /** chaos: feed her a bite without a tap (medallion fallback) */
+  feedHer(): void;
   /** balcony: celebrate */
   celebrate(): void;
   /** pointer interactions enabled */
@@ -431,6 +435,12 @@ export async function createEngine(
     },
     micVolume(v: number): void {
       (sets[1] as ParlorSet).micVolume(ctx, v);
+    },
+    cutCake(): void {
+      (sets[1] as ParlorSet).cutNow(ctx);
+    },
+    feedHer(): void {
+      (sets[2] as ChaosSet).feedNow(ctx);
     },
     celebrate(): void {
       (sets[4] as BalconySet).celebrate();

@@ -38,6 +38,8 @@ class AudioEngine {
   private delayWet: GainNode | null = null;
   private htmlAudio: HTMLAudioElement | null = null;
   private mp3Broken = false;
+  /** slots whose MP3 we already probed and found missing (probe once only) */
+  private mp3Missing = new Set<Slot>();
   private bellTimer: ReturnType<typeof setTimeout> | null = null;
   private slot: Slot = "intro";
   private started = false;
@@ -140,6 +142,12 @@ class AudioEngine {
 
   private tryMp3(slot: Slot): void {
     if (typeof window === "undefined") return;
+    if (this.mp3Missing.has(slot)) {
+      /* already probed once and it wasn't there — don't re-log the 404 */
+      this.mp3Broken = true;
+      this.setGenerativeVolume(GENERATIVE_VOLUME);
+      return;
+    }
     const previous = this.htmlAudio;
     if (previous) {
       previous.pause();
@@ -147,6 +155,26 @@ class AudioEngine {
     }
     this.mp3Broken = false;
 
+    /* probe the file with fetch first: a missing MP3 (user hasn't dropped
+       one in yet) falls back to the generative score quietly */
+    void fetch(tracks[slot], { method: "HEAD" })
+      .then((res) => {
+        if (!res.ok) {
+          this.mp3Missing.add(slot);
+          this.mp3Broken = true;
+          this.setGenerativeVolume(GENERATIVE_VOLUME);
+          return;
+        }
+        this.attachMp3(slot);
+      })
+      .catch(() => {
+        this.mp3Missing.add(slot);
+        this.mp3Broken = true;
+        this.setGenerativeVolume(GENERATIVE_VOLUME);
+      });
+  }
+
+  private attachMp3(slot: Slot): void {
     const audio = new window.Audio();
     audio.loop = true;
     audio.preload = "auto";
