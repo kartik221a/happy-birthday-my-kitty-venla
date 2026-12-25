@@ -13,6 +13,9 @@
  *  · Rewrite any text below — no scene code needs to change.
  */
 
+/** bumped with every asset/build change so Vercel can never serve stale chunks */
+export const nightBuild = "v3-fastload-2";
+
 export const experience = {
   kicker: "For Venla · January 1st",
   title: "A Night Made For You",
