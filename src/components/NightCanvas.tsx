@@ -6,20 +6,23 @@ import { createEngine, type EngineHandle } from "@/world/NightEngine";
 interface NightCanvasProps {
   onProgress?: (p: number) => void;
   onEngine?: (engine: EngineHandle) => void;
+  onError?: (err: unknown) => void;
 }
 
 /**
  * Mounts the persistent 3D night exactly once.
  */
-export function NightCanvas({ onProgress, onEngine }: NightCanvasProps) {
+export function NightCanvas({ onProgress, onEngine, onError }: NightCanvasProps) {
   const mountRef = useRef<HTMLDivElement>(null);
   const progressRef = useRef(onProgress);
   const engineCbRef = useRef(onEngine);
+  const errorCbRef = useRef(onError);
 
   useEffect(() => {
     progressRef.current = onProgress;
     engineCbRef.current = onEngine;
-  }, [onProgress, onEngine]);
+    errorCbRef.current = onError;
+  }, [onProgress, onEngine, onError]);
 
   useEffect(() => {
     const mount = mountRef.current;
@@ -38,6 +41,7 @@ export function NightCanvas({ onProgress, onEngine }: NightCanvasProps) {
       })
       .catch((err) => {
         console.error("night failed to load:", err);
+        if (!disposed) errorCbRef.current?.(err);
       });
 
     return () => {

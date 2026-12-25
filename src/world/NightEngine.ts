@@ -99,8 +99,11 @@ export async function createEngine(
   container: HTMLElement,
   onProgress?: (p: number) => void,
 ): Promise<EngineHandle> {
-  /* optional cinematic time-scale (?speed=2 doubles the night's pace) */
+  /* optional cinematic time-scale (?speed=2 doubles the night's pace).
+   * An explicit speed also relaxes the per-frame dt cap so slow devices
+   * (and headless software-rendering rigs) don't stretch cinematics. */
   const speed = Math.max(1, Math.min(8, Number(new URLSearchParams(window.location.search).get("speed")) || 1));
+  const dtCap = speed > 1 ? 0.35 : 0.12;
   const assets = await loadAssets(onProgress);
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
@@ -332,7 +335,7 @@ export async function createEngine(
     if (disposed) return;
     raf = requestAnimationFrame(loop);
     try {
-    const dt = Math.min(clock.getDelta() * speed, 0.12);
+    const dt = Math.min(clock.getDelta() * speed, dtCap);
     const t = clock.elapsedTime * speed;
 
     if (forceHold.on) {

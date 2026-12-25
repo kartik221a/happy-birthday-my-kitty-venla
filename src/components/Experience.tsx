@@ -6,6 +6,7 @@ import { Medallion } from "./Medallion";
 import { bus } from "@/lib/bus";
 import { audio } from "@/lib/audio";
 import type { TrackId } from "@/content/content";
+import { nightBuild } from "@/content/content";
 import {
   candles,
   candleCount,
@@ -28,9 +29,16 @@ interface Smear {
 }
 
 export function Experience() {
+  /* ships the build marker into the client chunk (cache-busting + diagnostics) */
+  useEffect(() => {
+    (window as unknown as { __nightBuild?: string }).__nightBuild = nightBuild;
+  }, []);
   const engineRef = useRef<EngineHandle | null>(null);
   const [engineReady, setEngineReady] = useState(false);
   const [progress, setProgress] = useState(0);
+  const [loadError, setLoadError] = useState(false);
+  const [slowLoad, setSlowLoad] = useState(false);
+  const lastProgressAt = useRef(0);
   const [chapter, setChapter] = useState(0);
   const [fading, setFading] = useState(false);
   const [muted, setMuted] = useState(false);
@@ -54,6 +62,26 @@ export function Experience() {
 
   const transitionRef = useRef(false);
   const offRefs = useRef<Array<() => void>>([]);
+
+  /* ---------- loading watchdog ---------- */
+  useEffect(() => {
+    if (engineReady || loadError) return;
+    lastProgressAt.current = Date.now();
+    const timer = window.setInterval(() => {
+      if (Date.now() - lastProgressAt.current > 9000) setSlowLoad(true);
+    }, 1500);
+    return () => window.clearInterval(timer);
+  }, [engineReady, loadError]);
+
+  const handleProgress = useCallback((p: number) => {
+    lastProgressAt.current = Date.now();
+    setProgress(p);
+    setSlowLoad(false);
+  }, []);
+
+  const retryLoad = useCallback(() => {
+    window.location.reload();
+  }, []);
 
   /* ---------- bus wiring ---------- */
   useEffect(() => {
@@ -211,12 +239,13 @@ export function Experience() {
   return (
     <main className="relative h-dvh w-screen overflow-hidden bg-midnight text-ivory">
       <NightCanvas
-        onProgress={setProgress}
+        onProgress={handleProgress}
         onEngine={(e) => {
           engineRef.current = e;
           (window as unknown as { __night?: EngineHandle }).__night = e;
           setEngineReady(true);
         }}
+        onError={() => setLoadError(true)}
       />
 
       {/* film grain + vignette over the 3D night */}
@@ -228,18 +257,43 @@ export function Experience() {
       {/* loading veil */}
       {!engineReady ? (
         <div className="nocturne-backdrop absolute inset-0 z-40 flex flex-col items-center justify-center gap-6">
-          <p className="font-whisper text-sm italic tracking-wide text-ivory/60">
-            {experience.loading}…
-          </p>
-          <div className="h-px w-56 overflow-hidden bg-ivory/10">
-            <div
-              className="h-full bg-gold transition-all duration-300"
-              style={{ width: `${Math.round(progress * 100)}%` }}
-            />
-          </div>
-          <p className="font-sans text-[10px] uppercase tracking-[0.3em] text-ivory/35">
-            {Math.round(progress * 100)}%
-          </p>
+          {loadError ? (
+            <>
+              <p className="font-whisper text-sm italic tracking-wide text-ivory/70">
+                the night stumbled while gathering itself
+              </p>
+              <p className="font-sans max-w-xs text-center text-[11px] uppercase tracking-[0.25em] text-ivory/40">
+                check your connection — then try again
+              </p>
+              <button
+                type="button"
+                onClick={retryLoad}
+                className="medallion-btn rounded-full px-10 py-3.5 font-display text-sm uppercase tracking-[0.3em] text-[#2a1d06]"
+              >
+                Try Again
+              </button>
+            </>
+          ) : (
+            <>
+              <p className="font-whisper text-sm italic tracking-wide text-ivory/60">
+                {experience.loading}…
+              </p>
+              <div className="h-px w-56 overflow-hidden bg-ivory/10">
+                <div
+                  className="h-full bg-gold transition-all duration-200"
+                  style={{ width: `${Math.round(progress * 100)}%` }}
+                />
+              </div>
+              <p className="font-sans text-[10px] uppercase tracking-[0.3em] text-ivory/35">
+                {Math.round(progress * 100)}%
+              </p>
+              {slowLoad ? (
+                <p className="font-whisper text-xs italic text-ivory/40">
+                  still weaving — the night is worth the wait
+                </p>
+              ) : null}
+            </>
+          )}
         </div>
       ) : null}
 
